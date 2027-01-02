@@ -384,21 +384,28 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
-        if (totalTips <= 0) return
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        val nextIndex = (accountOnboarding.value.tipIndex + 1) % totalTips
+    fun dismissHygieneBanner(
+        flaggedCount: Int,
+        expectedGeneration: Long = sessionRepository.accountGeneration,
+    ) {
+        if (flaggedCount <= 0) return
+        if (sessionRepository.session.value == Session.SIGNED_OUT) return
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
+        if (_uiState.value.isSelectionMode) return
+        if (searchQuery.value.isNotBlank() || _uiState.value.appliedSearchQuery.isNotBlank()) return
+        val effectiveFlaggedCount = minOf(
+            flaggedCount,
+            _uiState.value.hygieneSummary.totalFlaggedCount,
+        )
+        if (effectiveFlaggedCount <= 0) return
+        val dismissedAtMillis = clockMillis()
         viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.setWorkflowTipIndex(nextIndex, expectedGeneration = generation)
-        }
-    }
-
-    fun dismissWorkflowTips() {
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.dismissWorkflowTips(expectedGeneration = generation)
+            sessionRepository.dismissHygieneBanner(
+                flaggedCount = effectiveFlaggedCount,
+                dismissedAtMillis = dismissedAtMillis,
+                expectedGeneration = expectedGeneration,
+            )
         }
     }
 
@@ -459,63 +466,29 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun toggleMaskState(email: MaskedEmail) {
-        if (email.state == EmailState.DELETED) return
-        val generation = sessionRepository.accountGeneration
-        if (_uiState.value.accountGeneration != generation) return
-        if (!pendingMutations.tryAcquire(email.id, generation)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
-        clearMutationError()
-        viewModelScope.launch {
-            var handoffRestore: QueuedRestore? = null
-            var consumedByQueuedRestore = false
-            var result: Result<MaskedEmail?>? = null
-            var finished = false
-            try {
-                result = maskedEmailRepository.updateMaskedEmail(
+        runSingleMaskMutation(
+            email = email,
+            targetState = next,
+            fallbackErrorRes = R.string.error_update_mask,
+            mutate = { generation ->
+                maskedEmailRepository.updateMaskedEmail(
                     id = email.id,
                     params = UpdateMaskedEmailParams(state = next),
                     expectedGeneration = generation,
                 )
-                handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
-                    consumedByQueuedRestore = true
-                    !(result.isSuccess && next == queued.targetState && queued.removedWatch == null)
-                }
-                finished = true
-            } finally {
-                if (!finished) {
-                    pendingMutations.clear(email.id, generation)
-                }
-            }
-            if (sessionRepository.accountGeneration != generation) {
-                if (handoffRestore != null) {
-                    pendingMutations.clear(email.id, generation)
-                }
-                return@launch
-            }
-            val restore = handoffRestore
-            if (restore != null) {
-                runRestoreMutation(email.id, restore, generation)
-            } else if (!consumedByQueuedRestore) {
-                result?.fold(
-                    onSuccess = {
-                        sendEvent(
-                            MaskedEmailListEvent.MaskStateUpdated(
-                                id = email.id,
-                                targetState = next,
-                                previousState = email.state,
-                            ),
-                            generation,
-                        )
-                    },
-                    onFailure = { error ->
-                        if (error is StaleAccountException) return@fold
-                        _uiState.update {
-                            it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                        }
-                    },
+            },
+            onSuccess = { generation ->
+                sendEvent(
+                    MaskedEmailListEvent.MaskStateUpdated(
+                        id = email.id,
+                        targetState = next,
+                        previousState = email.state,
+                    ),
+                    generation,
                 )
-            }
-        }
+            },
+        )
     }
 
     private suspend fun runRestoreMutation(
@@ -611,6 +584,55 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun archiveMask(email: MaskedEmail) {
+        runSingleMaskMutation(
+            email = email,
+            targetState = EmailState.DELETED,
+            fallbackErrorRes = R.string.email_detail_error_delete,
+            mutate = { generation ->
+                maskedEmailRepository.archiveMaskedEmail(
+                    id = email.id,
+                    expectedGeneration = generation,
+                )
+            },
+            onSuccess = { generation ->
+                val removedWatch = runSuspendCatching {
+                    watchedMasksRepository.unwatchAll(
+                        ids = setOf(email.id),
+                        expectedGeneration = generation,
+                    )
+                }.getOrNull()
+                if (sessionRepository.accountGeneration == generation) {
+                    sendEvent(
+                        MaskedEmailListEvent.MaskArchived(
+                            id = email.id,
+                            previousState = email.state,
+                            removedWatch = removedWatch,
+                        ),
+                        generation,
+                    )
+                }
+            },
+            onSettledWithoutEvent = { generation ->
+                viewModelScope.launch(QuietWriteFailure) {
+                    if (sessionRepository.accountGeneration != generation) return@launch
+                    watchedMasksRepository.setWatched(
+                        id = email.id,
+                        watched = false,
+                        expectedGeneration = generation,
+                    )
+                }
+            },
+        )
+    }
+
+    private fun runSingleMaskMutation(
+        email: MaskedEmail,
+        targetState: EmailState,
+        @StringRes fallbackErrorRes: Int,
+        mutate: suspend (Long) -> Result<MaskedEmail?>,
+        onSuccess: suspend (Long) -> Unit,
+        onSettledWithoutEvent: (Long) -> Unit = {},
+    ) {
         if (email.state == EmailState.DELETED) return
         val generation = sessionRepository.accountGeneration
         if (_uiState.value.accountGeneration != generation) return
@@ -622,13 +644,10 @@ class MaskedEmailListViewModel @Inject constructor(
             var result: Result<MaskedEmail?>? = null
             var finished = false
             try {
-                result = maskedEmailRepository.archiveMaskedEmail(
-                    id = email.id,
-                    expectedGeneration = generation,
-                )
+                result = mutate(generation)
                 handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
                     consumedByQueuedRestore = true
-                    !(result.isSuccess && EmailState.DELETED == queued.targetState && queued.removedWatch == null)
+                    !(result.isSuccess && targetState == queued.targetState && queued.removedWatch == null)
                 }
                 finished = true
             } finally {
@@ -646,50 +665,20 @@ class MaskedEmailListViewModel @Inject constructor(
             if (restore != null) {
                 val restored = runRestoreMutation(email.id, restore, generation)
                 if (result?.isSuccess == true && !restored && sessionRepository.accountGeneration == generation) {
-                    viewModelScope.launch(QuietWriteFailure) {
-                        if (sessionRepository.accountGeneration != generation) return@launch
-                        watchedMasksRepository.setWatched(
-                            id = email.id,
-                            watched = false,
-                            expectedGeneration = generation,
-                        )
-                    }
+                    onSettledWithoutEvent(generation)
                 }
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
-                    onSuccess = {
-                        val removedWatch = runSuspendCatching {
-                            watchedMasksRepository.unwatchAll(
-                                ids = setOf(email.id),
-                                expectedGeneration = generation,
-                            )
-                        }.getOrNull()
-                        if (sessionRepository.accountGeneration != generation) return@fold
-                        sendEvent(
-                            MaskedEmailListEvent.MaskArchived(
-                                id = email.id,
-                                previousState = email.state,
-                                removedWatch = removedWatch,
-                            ),
-                            generation,
-                        )
-                    },
+                    onSuccess = { onSuccess(generation) },
                     onFailure = { error ->
                         if (error is StaleAccountException) return@fold
                         _uiState.update {
-                            it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
+                            it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
                         }
                     },
                 )
             } else if (result?.isSuccess == true) {
-                viewModelScope.launch(QuietWriteFailure) {
-                    if (sessionRepository.accountGeneration != generation) return@launch
-                    watchedMasksRepository.setWatched(
-                        id = email.id,
-                        watched = false,
-                        expectedGeneration = generation,
-                    )
-                }
+                onSettledWithoutEvent(generation)
             }
         }
     }
@@ -761,14 +750,21 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
-    fun openHygieneSheet() {
-        val generation = sessionRepository.accountGeneration
-        if (_uiState.value.accountGeneration != generation) return
+    fun openHygieneSheet(expectedGeneration: Long = sessionRepository.accountGeneration) {
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
+        refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
-        val existingBucket = _uiState.value.selectedHygieneBucket
+        val report = _uiState.value.hygieneReport
+        val summary = _uiState.value.hygieneSummary
+        val bucket = _uiState.value.selectedHygieneBucket?.takeIf {
+            summary.countOf(it) > 0 || report.countOf(it) > 0
+        }
+            ?: summary.firstNonEmptyBucket()
+            ?: report.firstNonEmptyBucket()
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
-        if (existingBucket != null) {
-            savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = existingBucket.name
+        if (bucket != null) {
+            savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
         }
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
         _uiState.update { state ->
@@ -779,6 +775,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     hygieneSheetVisible = true,
                     hygieneReport = MaskHygieneReport.EMPTY,
                     isHygieneReportLoading = true,
+                    selectedHygieneBucket = bucket ?: state.selectedHygieneBucket,
                 )
             }
         }
@@ -815,6 +812,7 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun openMaskFromHygiene(inPane: Boolean) {
         val bucket = _uiState.value.selectedHygieneBucket
+            ?: _uiState.value.hygieneSummary.firstNonEmptyBucket()
             ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
             ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
@@ -837,7 +835,7 @@ class MaskedEmailListViewModel @Inject constructor(
             syncAccountGenerationIfNeeded(currentGeneration)
             return
         }
-        refreshHygieneIfDue()
+        derivationPipeline.refreshMinuteEpoch()
         if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
             savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
             if (!_uiState.value.isSelectionMode) {
@@ -907,13 +905,11 @@ data class MaskedEmailListUiState(
     val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
     val isHygieneReportLoading: Boolean = false,
+    val hygieneSummary: MaskHygieneSummary = hygieneReport.summary,
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,
     val accountGeneration: Long = 0L,
 ) {
-    val hygieneSummary: MaskHygieneSummary
-        get() = hygieneReport.summary
-
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
 

@@ -471,16 +471,20 @@ class FakeSessionRepository(
                     nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
             )
         }
-
-    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipIndex = index.coerceAtLeast(0))
+    override suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = mutex.withLock {
+        if (_session.value == Session.SIGNED_OUT || _accountGeneration.value != expectedGeneration) {
+            return@withLock false
         }
-
-    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipsDismissed = true)
-        }
+        onboarding.value = onboarding.value.copy(
+            hygieneBannerDismissedCount = flaggedCount.coerceAtLeast(0),
+            hygieneBannerDismissedAtMillis = dismissedAtMillis,
+        )
+        true
+    }
 }
 
 class FakeAppLockSetting(

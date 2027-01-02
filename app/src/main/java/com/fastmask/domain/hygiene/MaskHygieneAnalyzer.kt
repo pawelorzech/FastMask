@@ -31,6 +31,20 @@ data class MaskHygieneSummary(
             unlabeledCount > 0 ||
             duplicateDomainCount > 0 ||
             dormantCount > 0
+
+    fun countOf(bucket: MaskHygieneBucket): Int = when (bucket) {
+        MaskHygieneBucket.PENDING -> pendingCount
+        MaskHygieneBucket.UNLABELED -> unlabeledCount
+        MaskHygieneBucket.DUPLICATE_DOMAINS -> duplicateMaskCount
+        MaskHygieneBucket.DORMANT -> dormantCount
+    }
+
+    fun firstNonEmptyBucket(): MaskHygieneBucket? =
+        MaskHygieneBucket.entries.firstOrNull { countOf(it) > 0 }
+
+    companion object {
+        val EMPTY: MaskHygieneSummary = MaskHygieneSummary()
+    }
 }
 
 data class MaskHygieneReport(
@@ -103,6 +117,80 @@ object MaskHygieneAnalyzer {
     private val duplicateGroupComparator: Comparator<DuplicateDomainGroup> =
         compareByDescending<DuplicateDomainGroup> { it.masks.size }
             .thenBy { it.host }
+
+    private val DUPLICATE_HOST_SENTINEL: Any = Any()
+
+    /**
+     * Lightweight single-pass summary for closed-sheet consumers (such as the list hygiene banner).
+     * Produces the exact same counts as [analyze]`.summary` without allocating or sorting bucket
+     * lists or [DuplicateDomainGroup] entries.
+     */
+    fun summarize(emails: List<MaskedEmail>, now: Instant): MaskHygieneSummary {
+        if (emails.isEmpty()) return MaskHygieneSummary.EMPTY
+
+        val dormantCutoff = now.minusSeconds(DORMANT_THRESHOLD_DAYS * SECONDS_PER_DAY)
+        var pendingCount = 0
+        var unlabeledCount = 0
+        var duplicateDomainCount = 0
+        var duplicateMaskCount = 0
+        var dormantCount = 0
+        val flaggedIds = HashSet<String>()
+        val hostState = HashMap<String, Any>()
+
+        for (email in emails) {
+            if (email.state == EmailState.DELETED) continue
+
+            var flagged = false
+            if (email.state == EmailState.PENDING) {
+                pendingCount++
+                flagged = true
+            }
+
+            if (email.forDomain.isNullOrBlank() && email.description.isNullOrBlank()) {
+                unlabeledCount++
+                flagged = true
+            }
+
+            if (email.state == EmailState.ENABLED) {
+                val lastActivity = email.lastActivityAt
+                if (lastActivity != null && lastActivity.isBefore(dormantCutoff)) {
+                    dormantCount++
+                    flagged = true
+                }
+            }
+
+            if (flagged) {
+                flaggedIds.add(email.id)
+            }
+
+            val host = email.canonicalHost
+            if (host != null) {
+                when (val existing = hostState[host]) {
+                    null -> hostState[host] = email.id
+                    is String -> {
+                        duplicateDomainCount++
+                        duplicateMaskCount += 2
+                        flaggedIds.add(existing)
+                        flaggedIds.add(email.id)
+                        hostState[host] = DUPLICATE_HOST_SENTINEL
+                    }
+                    else -> {
+                        duplicateMaskCount++
+                        flaggedIds.add(email.id)
+                    }
+                }
+            }
+        }
+
+        return MaskHygieneSummary(
+            pendingCount = pendingCount,
+            unlabeledCount = unlabeledCount,
+            duplicateDomainCount = duplicateDomainCount,
+            duplicateMaskCount = duplicateMaskCount,
+            dormantCount = dormantCount,
+            totalFlaggedCount = flaggedIds.size,
+        )
+    }
 
     fun analyze(emails: List<MaskedEmail>, now: Instant): MaskHygieneReport {
         if (emails.isEmpty()) return MaskHygieneReport.EMPTY

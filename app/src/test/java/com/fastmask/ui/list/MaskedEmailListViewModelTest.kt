@@ -2985,8 +2985,7 @@ class MaskedEmailListViewModelTest {
 
         // Queue Account A onboarding mutations before they execute on Main.
         viewModel.markQuickAccessPromptShown()
-        viewModel.nextWorkflowTip()
-        viewModel.dismissWorkflowTips()
+        viewModel.recordQuickAccessPromptForegroundImpression()
 
         // Account A signs out (resetting onboarding state) and Account B signs in
         // before Account A's queued coroutines run.
@@ -3002,14 +3001,13 @@ class MaskedEmailListViewModelTest {
         )
 
         // Account B's own mutations succeed.
+        viewModel.recordQuickAccessPromptForegroundImpression()
         viewModel.markQuickAccessPromptShown()
-        viewModel.nextWorkflowTip()
         advanceUntilIdle()
         assertEquals(
             com.fastmask.domain.model.AccountOnboardingState(
                 quickAccessPromptShown = true,
-                tipIndex = 1,
-                tipsDismissed = false,
+                quickAccessPromptImpressions = 1,
             ),
             session.accountOnboarding.value,
         )

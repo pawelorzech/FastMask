@@ -5,6 +5,7 @@ import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
 import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
+import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
@@ -68,6 +69,7 @@ internal class ListDerivationPipeline(
 
     fun start() {
         observeDerivedState()
+        observeHygieneSummary()
         observeHygieneReport()
         observeMinuteTick()
         observeSortSetting()
@@ -95,7 +97,6 @@ internal class ListDerivationPipeline(
         } else {
             if (hygieneOpenGenerationFlow.value == null) return
             hygieneOpenGenerationFlow.value = null
-            nextDormancyDeadlineFlow.value = null
             uiState.update { state ->
                 if (state.hygieneReport == MaskHygieneReport.EMPTY && !state.isHygieneReportLoading) {
                     state
@@ -110,7 +111,6 @@ internal class ListDerivationPipeline(
     }
 
     fun refreshHygieneIfDue() {
-        if (hygieneOpenGenerationFlow.value == null) return
         val deadlineMs = nextDormancyDeadlineFlow.value ?: return
         if (clockMillis() >= deadlineMs) {
             hygieneRefreshTrigger.update { it + 1L }
@@ -327,6 +327,69 @@ internal class ListDerivationPipeline(
         }
     }
 
+    /**
+     * Keeps the lightweight [MaskHygieneSummary] (used by the closed-sheet list banner) and the
+     * dormancy deadline timer independent from the full [MaskHygieneReport] derivation, so lazily
+     * deriving or clearing the full sheet report while the sheet is closed never hides the banner.
+     */
+    private fun observeHygieneSummary() {
+        val hygieneInputFlow = combine(
+            emailsFlow,
+            hygieneRefreshTrigger,
+        ) { versionedEmails, _ -> versionedEmails }
+
+        scope.launch {
+            hygieneInputFlow.collectLatest { versionedEmails ->
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
+                val (summary, nextDeadlineMs) = withContext(defaultDispatcher) {
+                    val now = Instant.ofEpochMilli(clockMillis())
+                    MaskHygieneAnalyzer.summarize(versionedEmails.emails, now) to
+                        MaskHygieneAnalyzer.nextDormancyDeadlineMillis(versionedEmails.emails, now)
+                }
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
+                nextDormancyDeadlineFlow.value = nextDeadlineMs
+                uiState.update { state ->
+                    if (state.hygieneSummary == summary) state else state.copy(hygieneSummary = summary)
+                }
+            }
+        }
+
+        scope.launch {
+            combine(
+                uiState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged(),
+                nextDormancyDeadlineFlow,
+            ) { hasSubscribers, deadlineMs ->
+                if (hasSubscribers) deadlineMs else null
+            }
+                .distinctUntilChanged()
+                .collectLatest { deadlineMs ->
+                    if (deadlineMs == null) return@collectLatest
+                    var minDelayMs = 1L
+                    while (true) {
+                        val sleepStartMs = clockMillis()
+                        val remainingMs = deadlineMs - sleepStartMs
+                        if (remainingMs <= 0L) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        delay(remainingMs.coerceAtLeast(minDelayMs))
+                        val afterMs = clockMillis()
+                        if (afterMs >= deadlineMs) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        minDelayMs = if (afterMs <= sleepStartMs) {
+                            MIN_CLOCK_RETRY_DELAY_MS
+                        } else {
+                            1L
+                        }
+                    }
+                }
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeHygieneReport() {
         scope.launch {
@@ -338,21 +401,18 @@ internal class ListDerivationPipeline(
                             hygieneRefreshTrigger,
                         ) { versionedEmails, _ -> versionedEmails to openGeneration }
                     } else {
-                        nextDormancyDeadlineFlow.value = null
                         emptyFlow()
                     }
                 }
                 .collectLatest { (versionedEmails, openGeneration) ->
                     if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
                     if (hygieneOpenGenerationFlow.value != openGeneration) return@collectLatest
-                    val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
+                    val report = withContext(defaultDispatcher) {
                         val now = Instant.ofEpochMilli(clockMillis())
-                        MaskHygieneAnalyzer.analyze(versionedEmails.emails, now) to
-                            MaskHygieneAnalyzer.nextDormancyDeadlineMillis(versionedEmails.emails, now)
+                        MaskHygieneAnalyzer.analyze(versionedEmails.emails, now)
                     }
                     if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
                     if (hygieneOpenGenerationFlow.value != openGeneration) return@collectLatest
-                    nextDormancyDeadlineFlow.value = nextDeadlineMs
                     var resolvedInitialBucket: MaskHygieneBucket? = null
                     uiState.update { state ->
                         if (!state.hygieneSheetVisible || hygieneOpenGenerationFlow.value != openGeneration) {
@@ -378,44 +438,6 @@ internal class ListDerivationPipeline(
                     }
                     resolvedInitialBucket?.let { bucket ->
                         savedStateHandle[KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
-                    }
-                }
-        }
-
-        scope.launch {
-            combine(
-                uiState.subscriptionCount
-                    .map { it > 0 }
-                    .distinctUntilChanged(),
-                hygieneOpenGenerationFlow
-                    .map { it != null }
-                    .distinctUntilChanged(),
-                nextDormancyDeadlineFlow,
-            ) { hasSubscribers, visible, deadlineMs ->
-                if (hasSubscribers && visible) deadlineMs else null
-            }
-                .distinctUntilChanged()
-                .collectLatest { deadlineMs ->
-                    if (deadlineMs == null) return@collectLatest
-                    var minDelayMs = 1L
-                    while (true) {
-                        val sleepStartMs = clockMillis()
-                        val remainingMs = deadlineMs - sleepStartMs
-                        if (remainingMs <= 0L) {
-                            hygieneRefreshTrigger.update { it + 1L }
-                            return@collectLatest
-                        }
-                        delay(remainingMs.coerceAtLeast(minDelayMs))
-                        val afterMs = clockMillis()
-                        if (afterMs >= deadlineMs) {
-                            hygieneRefreshTrigger.update { it + 1L }
-                            return@collectLatest
-                        }
-                        minDelayMs = if (afterMs <= sleepStartMs) {
-                            MIN_CLOCK_RETRY_DELAY_MS
-                        } else {
-                            1L
-                        }
                     }
                 }
         }
@@ -550,6 +572,7 @@ internal class ListDerivationPipeline(
                 filterCounts = EMPTY_FILTER_COUNTS,
                 hygieneReport = MaskHygieneReport.EMPTY,
                 isHygieneReportLoading = initialHygieneSheetVisible,
+                hygieneSummary = MaskHygieneSummary.EMPTY,
                 hygieneSheetVisible = initialHygieneSheetVisible,
                 selectedHygieneBucket = readInitialHygieneBucket(savedStateHandle),
                 accountGeneration = accountGeneration,

@@ -20,12 +20,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -68,6 +62,9 @@ import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.expressive.ExpressiveTransitionMotion
+import com.fastmask.ui.components.expressive.instantContentTransform
+import com.fastmask.ui.components.expressive.rememberExpressiveTransitionMotion
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.lock.AppLockLifecycleObserver
 import com.fastmask.ui.lock.LockScreen
@@ -347,10 +344,7 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
 
-                        val motion = MaterialTheme.motionScheme
-                        val unlockSpatial = motion.defaultSpatialSpec<Float>()
-                        val unlockFadeIn = motion.defaultEffectsSpec<Float>()
-                        val unlockFadeOut = motion.fastEffectsSpec<Float>()
+                        val transitionMotion = rememberExpressiveTransitionMotion()
 
                         val lockDisplayState = when {
                             isLocked -> LockDisplayState.LOCKED
@@ -360,22 +354,11 @@ class MainActivity : AppCompatActivity() {
                         AnimatedContent(
                             targetState = lockDisplayState,
                             transitionSpec = {
-                                if (initialState == LockDisplayState.LOCKED && targetState == LockDisplayState.UNLOCKED) {
-                                    ContentTransform(
-                                        targetContentEnter = scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
-                                        initialContentExit = scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
-                                        targetContentZIndex = -1f,
-                                        sizeTransform = null,
-                                    )
-                                } else {
-                                    // Relocking or checking resume covers the screen immediately with zero animation leak.
-                                    ContentTransform(
-                                        targetContentEnter = EnterTransition.None,
-                                        initialContentExit = ExitTransition.None,
-                                        targetContentZIndex = 1f,
-                                        sizeTransform = null,
-                                    )
-                                }
+                                lockGateTransitionSpec(
+                                    initialState = initialState,
+                                    targetState = targetState,
+                                    transitionMotion = transitionMotion,
+                                )
                             },
                             label = "lockGate",
                         ) { displayState ->
@@ -585,10 +568,27 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private enum class LockDisplayState {
+internal enum class LockDisplayState {
     LOCKED,
     CHECKING,
     UNLOCKED,
+}
+
+internal fun lockGateTransitionSpec(
+    initialState: LockDisplayState,
+    targetState: LockDisplayState,
+    transitionMotion: ExpressiveTransitionMotion,
+): ContentTransform = if (initialState == LockDisplayState.LOCKED && targetState == LockDisplayState.UNLOCKED) {
+    transitionMotion.scaleFadeTransform(
+        initialScale = 0.94f,
+        targetScale = 1.08f,
+        targetContentZIndex = -1f,
+        exitUsesDefaultSpatial = true,
+        includeSizeTransform = false,
+    )
+} else {
+    // Relocking or checking resume covers the screen immediately with zero animation leak.
+    instantContentTransform(targetContentZIndex = 1f)
 }
 
 internal fun isReviewPromptBlocked(

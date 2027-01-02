@@ -279,4 +279,68 @@ class MaskHygieneAnalyzerTest {
         val atDeadline = MaskHygieneAnalyzer.analyze(listOf(soonest), Instant.ofEpochMilli(expectedDeadlineMs))
         assertEquals(listOf("soonest"), atDeadline.dormant.map { it.id })
     }
+
+    @Test
+    fun `summarize matches analyze summary across empty, duplicate, dormant, deleted, and overlapping masks`() {
+        assertEquals(MaskHygieneSummary.EMPTY, MaskHygieneAnalyzer.summarize(emptyList(), now))
+
+        val exactCutoff = now.minusSeconds(MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L)
+        val masks = listOf(
+            // Pending + unlabeled overlap
+            mask("p-unlabeled", state = EmailState.PENDING, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
+            // Dormant + unlabeled overlap
+            mask("d-unlabeled", state = EmailState.ENABLED, forDomain = " ", description = "", createdAt = exactCutoff.minusSeconds(1)),
+            // Boundary non-dormant clean mask
+            mask("clean-boundary", state = EmailState.ENABLED, forDomain = "clean.example.com", description = "Clean", createdAt = exactCutoff),
+            // Deleted masks (must be ignored by all buckets and duplicate grouping)
+            mask("del-1", state = EmailState.DELETED, forDomain = null, description = null, createdAt = exactCutoff.minusSeconds(500)),
+            mask("del-2", state = EmailState.DELETED, forDomain = "https://dup.example.com", description = "Del"),
+            // Triple duplicate domain where one is pending and one is dormant
+            mask("dup-1", state = EmailState.PENDING, forDomain = "http://www.dup.example.com/a", description = "A", createdAt = now.minusSeconds(120)),
+            mask("dup-2", state = EmailState.ENABLED, forDomain = "https://DUP.example.com", description = "B", createdAt = exactCutoff.minusSeconds(10)),
+            mask("dup-3", state = EmailState.DISABLED, forDomain = "dup.example.com", description = "C", createdAt = now.minusSeconds(300)),
+            // Pair duplicate domain
+            mask("pair-1", state = EmailState.ENABLED, forDomain = "pair.example.org", description = "P1", createdAt = now.minusSeconds(10)),
+            mask("pair-2", state = EmailState.ENABLED, forDomain = "https://www.pair.example.org", description = "P2", createdAt = now.minusSeconds(20)),
+            // Singleton domain (not duplicate)
+            mask("solo", state = EmailState.ENABLED, forDomain = "solo.example.net", description = "Solo", createdAt = now.minusSeconds(30)),
+        )
+
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        val summary = MaskHygieneAnalyzer.summarize(masks, now)
+
+        assertEquals(report.summary, summary)
+        assertEquals(2, summary.pendingCount)
+        assertEquals(2, summary.unlabeledCount)
+        assertEquals(2, summary.duplicateDomainCount)
+        assertEquals(5, summary.duplicateMaskCount)
+        assertEquals(2, summary.dormantCount)
+        assertEquals(7, summary.totalFlaggedCount)
+        assertTrue(summary.hasFindings)
+    }
+
+    @Test
+    fun `summary countOf and firstNonEmptyBucket follow canonical bucket priority`() {
+        assertEquals(null, MaskHygieneSummary.EMPTY.firstNonEmptyBucket())
+
+        val dormantOnly = MaskHygieneSummary(dormantCount = 1, totalFlaggedCount = 1)
+        assertEquals(MaskHygieneBucket.DORMANT, dormantOnly.firstNonEmptyBucket())
+        assertEquals(1, dormantOnly.countOf(MaskHygieneBucket.DORMANT))
+        assertEquals(0, dormantOnly.countOf(MaskHygieneBucket.PENDING))
+
+        val duplicatesAndDormant = MaskHygieneSummary(
+            duplicateDomainCount = 1,
+            duplicateMaskCount = 2,
+            dormantCount = 1,
+            totalFlaggedCount = 3,
+        )
+        assertEquals(MaskHygieneBucket.DUPLICATE_DOMAINS, duplicatesAndDormant.firstNonEmptyBucket())
+        assertEquals(2, duplicatesAndDormant.countOf(MaskHygieneBucket.DUPLICATE_DOMAINS))
+
+        val unlabeledAndDuplicates = duplicatesAndDormant.copy(unlabeledCount = 1, totalFlaggedCount = 4)
+        assertEquals(MaskHygieneBucket.UNLABELED, unlabeledAndDuplicates.firstNonEmptyBucket())
+
+        val allBuckets = unlabeledAndDuplicates.copy(pendingCount = 1, totalFlaggedCount = 5)
+        assertEquals(MaskHygieneBucket.PENDING, allBuckets.firstNonEmptyBucket())
+    }
 }

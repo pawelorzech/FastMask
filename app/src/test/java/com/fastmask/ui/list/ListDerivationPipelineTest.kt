@@ -796,7 +796,74 @@ class ListDerivationPipelineTest {
             assertEquals(emptyList<String>(), uiState.value.emails.map { it.id })
             assertEquals(emptyList<String>(), uiState.value.filteredEmails.map { it.id })
             assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneSummary.EMPTY, uiState.value.hygieneSummary)
             assertEquals(1L, pipeline.appliedEmailsVersion.value)
+        }
+    }
+
+    @Test
+    fun `hygieneSummary remains populated when hygieneReport is cleared while sheet is closed and resets on account switch`() = runTest {
+        withScope { scope ->
+            var generation = 1L
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val handle = SavedStateHandle()
+            val pending1 = mask("p1", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(pending1),
+                    accountGeneration = 1L,
+                ),
+            )
+            val uiState = MutableStateFlow(
+                ListDerivationPipeline.initialUiState(
+                    savedStateHandle = handle,
+                    accountGeneration = 1L,
+                ),
+            )
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+                currentAccountGeneration = { generation },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(1, uiState.value.hygieneSummary.totalFlaggedCount)
+            assertTrue(uiState.value.hygieneSummary.hasFindings)
+
+            // Simulating #319 clearing the expensive full report while the sheet is closed must preserve hygieneSummary.
+            uiState.value = uiState.value.copy(
+                hygieneSheetVisible = false,
+                hygieneReport = com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY,
+            )
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(1, uiState.value.hygieneSummary.totalFlaggedCount)
+            assertTrue(uiState.value.hygieneSummary.hasFindings)
+
+            // Adding a new finding while the sheet is closed updates hygieneSummary reactively.
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(
+                    pending1,
+                    mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now),
+                ),
+                accountGeneration = 1L,
+            )
+            advanceUntilIdle()
+            assertEquals(2, uiState.value.hygieneSummary.totalFlaggedCount)
+
+            // Account switch resets both hygieneReport and hygieneSummary atomically.
+            generation = 2L
+            uiState.value = uiState.value.resetForGeneration(generation = 2L)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneSummary.EMPTY, uiState.value.hygieneSummary)
+            assertFalse(uiState.value.hygieneSummary.hasFindings)
         }
     }
 
@@ -971,7 +1038,7 @@ class ListDerivationPipelineTest {
     }
 
     @Test
-    fun `hygiene analysis and dormancy timer do zero work while hygieneSheetVisible is false and run immediately on open`() = runTest {
+    fun `full hygieneReport analysis is gated on hygieneSheetVisible while lightweight hygieneSummary stays current`() = runTest {
         withScope { scope ->
             val base = Instant.parse("2026-06-15T12:00:00Z")
             val startTime = testScheduler.currentTime
@@ -1010,18 +1077,22 @@ class ListDerivationPipelineTest {
             val collector = scope.launch { uiState.collect {} }
             runCurrent()
 
-            // Hygiene report stays empty while sheet is hidden.
+            // Full hygiene report stays empty while sheet is hidden.
             assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
 
-            // Crossing the dormancy deadline while hidden triggers zero background dispatches.
+            // Crossing the dormancy deadline while hidden updates only lightweight hygieneSummary (1 dispatch),
+            // never computing the full hygieneReport.
             dispatches.set(0)
             advanceTimeBy(31_000L)
             pipeline.refreshHygieneIfDue()
             runCurrent()
-            assertEquals("Expected zero dispatches across dormancy cutoff while hidden", 0, dispatches.get())
+            assertEquals("Expected only 1 lightweight summary dispatch across dormancy cutoff while hidden", 1, dispatches.get())
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
             assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
 
-            // Opening the hygiene sheet immediately computes the report and resolves firstNonEmptyBucket (DORMANT).
+            // Opening the hygiene sheet immediately computes the full report (1 dispatch) and resolves firstNonEmptyBucket (DORMANT).
+            dispatches.set(0)
             uiState.value = uiState.value.copy(hygieneSheetVisible = true)
             pipeline.setHygieneSheetVisible(true)
             runCurrent()
@@ -1036,7 +1107,7 @@ class ListDerivationPipelineTest {
                 handle.get<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET),
             )
 
-            // Closing the sheet pauses further hygiene updates on mutations.
+            // Closing the sheet clears and pauses full hygieneReport updates on mutations while hygieneSummary stays reactive.
             uiState.value = uiState.value.copy(hygieneSheetVisible = false)
             pipeline.setHygieneSheetVisible(false)
             runCurrent()
@@ -1046,6 +1117,7 @@ class ListDerivationPipelineTest {
             )
             runCurrent()
             assertEquals(0, uiState.value.hygieneReport.pending.size)
+            assertEquals(1, uiState.value.hygieneSummary.pendingCount)
 
             collector.cancel()
         }
