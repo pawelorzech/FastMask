@@ -92,7 +92,6 @@ class MaskedEmailListAccountSwitchUiTest {
 
         val sessionRepo = FakeSessionRepository(
             initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
         ).apply {
             accountOwner = "account:a"
         }
@@ -221,7 +220,6 @@ class MaskedEmailListAccountSwitchUiTest {
 
         val sessionRepo = FakeSessionRepository(
             initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
         ).apply {
             accountOwner = "account:a"
         }
@@ -328,7 +326,6 @@ class MaskedEmailListAccountSwitchUiTest {
         )
         val sessionRepo = FakeSessionRepository(
             initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = false),
         ).apply {
             accountOwner = ownerA
         }
@@ -431,9 +428,6 @@ class MaskedEmailListAccountSwitchUiTest {
         assertEquals(sessionRepo.accountGeneration, latestGenerationInCompose)
         assertEquals(listOf(bobMask), viewModel.uiState.value.emails)
 
-        val initialTipIndex = sessionRepo.accountOnboarding.value.tipIndex
-        val initialTipsDismissed = sessionRepo.accountOnboarding.value.tipsDismissed
-
         // Invoke every captured stale Account A callback AFTER Compose state has updated to Account B.
         composeRule.runOnIdle {
             staleCallbacks.rowActions.onOpen(aliceMask)
@@ -453,8 +447,6 @@ class MaskedEmailListAccountSwitchUiTest {
             staleCallbacks.onRandomMask()
             staleCallbacks.onOpenHygieneSheet()
             staleCallbacks.onOpenHygieneMask(aliceMask)
-            staleCallbacks.onNextWorkflowTip()
-            staleCallbacks.onDismissWorkflowTips()
         }
         composeRule.waitForIdle()
 
@@ -468,7 +460,5 @@ class MaskedEmailListAccountSwitchUiTest {
         assertTrue("Stale onTogglePin must not pin B's recycled mask", pinnedRepo.pinnedIds.value.isEmpty())
         assertFalse("Stale selection callbacks must not enter selection mode", viewModel.uiState.value.isSelectionMode)
         assertFalse("Stale hygiene callback must not open hygiene sheet", viewModel.uiState.value.hygieneSheetVisible)
-        assertEquals(initialTipIndex, sessionRepo.accountOnboarding.value.tipIndex)
-        assertEquals(initialTipsDismissed, sessionRepo.accountOnboarding.value.tipsDismissed)
     }
 }

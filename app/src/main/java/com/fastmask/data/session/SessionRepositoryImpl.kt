@@ -310,23 +310,6 @@ class SessionRepositoryImpl @Inject constructor(
             )
         }
 
-    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            val clamped = index.coerceAtLeast(0)
-            currentOnboardingOwner()?.let { owner ->
-                store.setWorkflowTipIndex(owner, clamped)
-            }
-            _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
-        }
-
-    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            currentOnboardingOwner()?.let { owner ->
-                store.dismissWorkflowTips(owner)
-            }
-            _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
-        }
-
     override suspend fun dismissHygieneBanner(
         flaggedCount: Int,
         dismissedAtMillis: Long,

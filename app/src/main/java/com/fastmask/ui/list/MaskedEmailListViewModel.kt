@@ -383,24 +383,6 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
-        if (totalTips <= 0) return
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        val nextIndex = (accountOnboarding.value.tipIndex + 1) % totalTips
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.setWorkflowTipIndex(nextIndex, expectedGeneration = generation)
-        }
-    }
-
-    fun dismissWorkflowTips() {
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.dismissWorkflowTips(expectedGeneration = generation)
-        }
-    }
-
     fun dismissHygieneBanner(
         flaggedCount: Int,
         expectedGeneration: Long = sessionRepository.accountGeneration,
@@ -483,63 +465,29 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun toggleMaskState(email: MaskedEmail) {
-        if (email.state == EmailState.DELETED) return
-        val generation = sessionRepository.accountGeneration
-        if (_uiState.value.accountGeneration != generation) return
-        if (!pendingMutations.tryAcquire(email.id, generation)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
-        clearMutationError()
-        viewModelScope.launch {
-            var handoffRestore: QueuedRestore? = null
-            var consumedByQueuedRestore = false
-            var result: Result<MaskedEmail?>? = null
-            var finished = false
-            try {
-                result = maskedEmailRepository.updateMaskedEmail(
+        runSingleMaskMutation(
+            email = email,
+            targetState = next,
+            fallbackErrorRes = R.string.error_update_mask,
+            mutate = { generation ->
+                maskedEmailRepository.updateMaskedEmail(
                     id = email.id,
                     params = UpdateMaskedEmailParams(state = next),
                     expectedGeneration = generation,
                 )
-                handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
-                    consumedByQueuedRestore = true
-                    !(result.isSuccess && next == queued.targetState && queued.removedWatch == null)
-                }
-                finished = true
-            } finally {
-                if (!finished) {
-                    pendingMutations.clear(email.id, generation)
-                }
-            }
-            if (sessionRepository.accountGeneration != generation) {
-                if (handoffRestore != null) {
-                    pendingMutations.clear(email.id, generation)
-                }
-                return@launch
-            }
-            val restore = handoffRestore
-            if (restore != null) {
-                runRestoreMutation(email.id, restore, generation)
-            } else if (!consumedByQueuedRestore) {
-                result?.fold(
-                    onSuccess = {
-                        sendEvent(
-                            MaskedEmailListEvent.MaskStateUpdated(
-                                id = email.id,
-                                targetState = next,
-                                previousState = email.state,
-                            ),
-                            generation,
-                        )
-                    },
-                    onFailure = { error ->
-                        if (error is StaleAccountException) return@fold
-                        _uiState.update {
-                            it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                        }
-                    },
+            },
+            onSuccess = { generation ->
+                sendEvent(
+                    MaskedEmailListEvent.MaskStateUpdated(
+                        id = email.id,
+                        targetState = next,
+                        previousState = email.state,
+                    ),
+                    generation,
                 )
-            }
-        }
+            },
+        )
     }
 
     private suspend fun runRestoreMutation(
@@ -635,6 +583,55 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun archiveMask(email: MaskedEmail) {
+        runSingleMaskMutation(
+            email = email,
+            targetState = EmailState.DELETED,
+            fallbackErrorRes = R.string.email_detail_error_delete,
+            mutate = { generation ->
+                maskedEmailRepository.archiveMaskedEmail(
+                    id = email.id,
+                    expectedGeneration = generation,
+                )
+            },
+            onSuccess = { generation ->
+                val removedWatch = runSuspendCatching {
+                    watchedMasksRepository.unwatchAll(
+                        ids = setOf(email.id),
+                        expectedGeneration = generation,
+                    )
+                }.getOrNull()
+                if (sessionRepository.accountGeneration == generation) {
+                    sendEvent(
+                        MaskedEmailListEvent.MaskArchived(
+                            id = email.id,
+                            previousState = email.state,
+                            removedWatch = removedWatch,
+                        ),
+                        generation,
+                    )
+                }
+            },
+            onSettledWithoutEvent = { generation ->
+                viewModelScope.launch(QuietWriteFailure) {
+                    if (sessionRepository.accountGeneration != generation) return@launch
+                    watchedMasksRepository.setWatched(
+                        id = email.id,
+                        watched = false,
+                        expectedGeneration = generation,
+                    )
+                }
+            },
+        )
+    }
+
+    private fun runSingleMaskMutation(
+        email: MaskedEmail,
+        targetState: EmailState,
+        @StringRes fallbackErrorRes: Int,
+        mutate: suspend (Long) -> Result<MaskedEmail?>,
+        onSuccess: suspend (Long) -> Unit,
+        onSettledWithoutEvent: (Long) -> Unit = {},
+    ) {
         if (email.state == EmailState.DELETED) return
         val generation = sessionRepository.accountGeneration
         if (_uiState.value.accountGeneration != generation) return
@@ -646,13 +643,10 @@ class MaskedEmailListViewModel @Inject constructor(
             var result: Result<MaskedEmail?>? = null
             var finished = false
             try {
-                result = maskedEmailRepository.archiveMaskedEmail(
-                    id = email.id,
-                    expectedGeneration = generation,
-                )
+                result = mutate(generation)
                 handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
                     consumedByQueuedRestore = true
-                    !(result.isSuccess && EmailState.DELETED == queued.targetState && queued.removedWatch == null)
+                    !(result.isSuccess && targetState == queued.targetState && queued.removedWatch == null)
                 }
                 finished = true
             } finally {
@@ -670,50 +664,20 @@ class MaskedEmailListViewModel @Inject constructor(
             if (restore != null) {
                 val restored = runRestoreMutation(email.id, restore, generation)
                 if (result?.isSuccess == true && !restored && sessionRepository.accountGeneration == generation) {
-                    viewModelScope.launch(QuietWriteFailure) {
-                        if (sessionRepository.accountGeneration != generation) return@launch
-                        watchedMasksRepository.setWatched(
-                            id = email.id,
-                            watched = false,
-                            expectedGeneration = generation,
-                        )
-                    }
+                    onSettledWithoutEvent(generation)
                 }
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
-                    onSuccess = {
-                        val removedWatch = runSuspendCatching {
-                            watchedMasksRepository.unwatchAll(
-                                ids = setOf(email.id),
-                                expectedGeneration = generation,
-                            )
-                        }.getOrNull()
-                        if (sessionRepository.accountGeneration != generation) return@fold
-                        sendEvent(
-                            MaskedEmailListEvent.MaskArchived(
-                                id = email.id,
-                                previousState = email.state,
-                                removedWatch = removedWatch,
-                            ),
-                            generation,
-                        )
-                    },
+                    onSuccess = { onSuccess(generation) },
                     onFailure = { error ->
                         if (error is StaleAccountException) return@fold
                         _uiState.update {
-                            it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
+                            it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
                         }
                     },
                 )
             } else if (result?.isSuccess == true) {
-                viewModelScope.launch(QuietWriteFailure) {
-                    if (sessionRepository.accountGeneration != generation) return@launch
-                    watchedMasksRepository.setWatched(
-                        id = email.id,
-                        watched = false,
-                        expectedGeneration = generation,
-                    )
-                }
+                onSettledWithoutEvent(generation)
             }
         }
     }

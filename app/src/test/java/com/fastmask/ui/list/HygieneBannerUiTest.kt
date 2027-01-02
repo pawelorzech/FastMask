@@ -106,10 +106,7 @@ class HygieneBannerUiTest {
                 mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "example.com", description = "Clean", createdAt = now.minusSeconds(120), lastMessageAt = now),
             ),
         )
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
@@ -156,10 +153,7 @@ class HygieneBannerUiTest {
             mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now),
         )
         val repo = FakeMaskedEmailRepository(emails = initialEmails)
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo, clockMillis = { nowMillis })
         setListScreen(viewModel)
 
@@ -203,26 +197,15 @@ class HygieneBannerUiTest {
     }
 
     @Test
-    fun suppressedDuringWorkflowTipSelectionModeSearchAndZeroFindings() {
+    fun suppressedDuringSelectionModeSearchAndZeroFindings() {
         val now = Instant.ofEpochMilli(BASE_NOW_MILLIS)
         val pendingMask = mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
         val cleanMask = mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now)
         val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask, cleanMask))
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = false),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
-        // Suppressed while WorkflowTipCard is visible (never stacked).
-        composeRule.onNodeWithTag("workflow_tip_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
-
-        // Dismissing WorkflowTipCard reveals HygieneBanner.
-        composeRule.onNodeWithTag("workflow_tip_dismiss").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
         composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
 
         // Entering selection mode hides HygieneBanner; exiting restores it.
@@ -264,7 +247,6 @@ class HygieneBannerUiTest {
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
-        composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
         composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
 
         composeRule.onNodeWithTag("hygiene_banner_dismiss").performClick()
@@ -284,7 +266,6 @@ class HygieneBannerUiTest {
                 session = Session.SIGNED_OUT,
                 hygieneSummary = findings,
                 accountOnboarding = AccountOnboardingState(),
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now,
@@ -295,7 +276,6 @@ class HygieneBannerUiTest {
                 session = Session.ACCOUNT,
                 hygieneSummary = empty,
                 accountOnboarding = AccountOnboardingState(),
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now,
@@ -306,7 +286,6 @@ class HygieneBannerUiTest {
                 session = Session.DEMO,
                 hygieneSummary = findings,
                 accountOnboarding = AccountOnboardingState(),
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now,
@@ -321,7 +300,6 @@ class HygieneBannerUiTest {
                 session = Session.ACCOUNT,
                 hygieneSummary = findings,
                 accountOnboarding = snoozed,
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now + AccountOnboardingState.HYGIENE_BANNER_COOLDOWN_MS - 1L,
@@ -332,7 +310,6 @@ class HygieneBannerUiTest {
                 session = Session.ACCOUNT,
                 hygieneSummary = findings,
                 accountOnboarding = snoozed,
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now + AccountOnboardingState.HYGIENE_BANNER_COOLDOWN_MS,
@@ -343,7 +320,6 @@ class HygieneBannerUiTest {
                 session = Session.ACCOUNT,
                 hygieneSummary = MaskHygieneSummary(pendingCount = 3, totalFlaggedCount = 3),
                 accountOnboarding = snoozed,
-                showWorkflowTip = false,
                 isSelectionMode = false,
                 isSearching = false,
                 nowMillis = now + 1_000L,
@@ -357,10 +333,7 @@ class HygieneBannerUiTest {
         val pendingMask = mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
         val cleanMask = mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now)
         val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask, cleanMask))
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel, reducedMotion = false)
 
@@ -450,10 +423,7 @@ class HygieneBannerUiTest {
         val firstPending = mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
         val secondPending = mask("p2", email = "pending2@fastmail.com", state = EmailState.PENDING, forDomain = "b.com", description = "B", createdAt = now)
         val repo = FakeMaskedEmailRepository(emails = listOf(firstPending))
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
@@ -486,10 +456,7 @@ class HygieneBannerUiTest {
         val pendingMask = mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
         val cleanMask = mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now)
         val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask, cleanMask))
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
@@ -563,10 +530,7 @@ class HygieneBannerUiTest {
             lastMessageAt = now,
         )
         val repo = FakeMaskedEmailRepository(emails = listOf(unlabeled1, cleanMask))
-        val sessionRepo = FakeSessionRepository(
-            initial = Session.ACCOUNT,
-            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
-        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         setListScreen(viewModel)
 
@@ -635,7 +599,6 @@ class HygieneBannerUiTest {
             kotlinx.coroutines.runBlocking {
                 sessionRepo.signOut()
                 sessionRepo.signIn("account-b-token")
-                sessionRepo.dismissWorkflowTips(expectedGeneration = sessionRepo.accountGeneration)
             }
         }
         composeRule.waitForIdle()
@@ -656,7 +619,6 @@ class HygieneBannerUiTest {
             kotlinx.coroutines.runBlocking {
                 sessionRepo.signOut()
                 sessionRepo.signIn("account-c-token")
-                sessionRepo.dismissWorkflowTips(expectedGeneration = sessionRepo.accountGeneration)
             }
         }
         composeRule.waitForIdle()

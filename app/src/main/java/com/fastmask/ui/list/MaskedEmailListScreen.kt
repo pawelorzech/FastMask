@@ -58,7 +58,6 @@ import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBannerContent
 import com.fastmask.ui.components.MaskPresentationDialog
-import com.fastmask.ui.components.ShareToFastMaskBottomSheet
 import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
@@ -146,7 +145,6 @@ fun MaskedEmailListScreen(
     )
 
     var presentedMask by rememberSaveable { mutableStateOf<PresentedMaskBinding?>(null) }
-    var shareGuidanceSheetVisible by rememberSaveable { mutableStateOf(false) }
     val renderedBinding = RenderedAccountBinding(
         session = session,
         accountGeneration = accountGeneration,
@@ -157,9 +155,6 @@ fun MaskedEmailListScreen(
         val current = presentedMask
         if (current != null && !current.matches(renderedBinding)) {
             presentedMask = null
-        }
-        if (renderedBinding.session != Session.ACCOUNT) {
-            shareGuidanceSheetVisible = false
         }
     }
     val activePresentedEmailId = presentedMask
@@ -228,69 +223,6 @@ fun MaskedEmailListScreen(
             }
         }
     }
-    val showWorkflowTip = shouldShowWorkflowTip(
-        session = session,
-        accountOnboarding = accountOnboarding,
-        isSelectionMode = effectiveUiState.isSelectionMode,
-    )
-    val currentTip = WorkflowTip.at(accountOnboarding.tipIndex)
-    val presentableMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
-        effectiveUiState.filteredEmails.firstOrNull() ?: effectiveUiState.emails.firstOrNull()
-    }
-    val firstNonDeletedMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
-        effectiveUiState.filteredEmails.firstOrNull { it.state != EmailState.DELETED }
-            ?: effectiveUiState.emails.firstOrNull { it.state != EmailState.DELETED }
-    }
-    val workflowTipCard: @Composable () -> Unit = {
-        val reducedMotion = LocalReducedMotion.current
-        val motion = MaterialTheme.motionScheme
-        val expandSpatial = motion.defaultSpatialSpec<IntSize>()
-        val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
-        val enterEffects = motion.defaultEffectsSpec<Float>()
-        val exitEffects = motion.fastEffectsSpec<Float>()
-        AnimatedVisibility(
-            visible = showWorkflowTip,
-            enter = if (reducedMotion) {
-                EnterTransition.None
-            } else {
-                expandVertically(expandSpatial) + fadeIn(enterEffects)
-            },
-            exit = if (reducedMotion) {
-                ExitTransition.None
-            } else {
-                shrinkVertically(shrinkSpatial) + fadeOut(exitEffects)
-            },
-            label = "workflowTipVisibility",
-        ) {
-            val tipAction: (() -> Unit)? = when (currentTip) {
-                WorkflowTip.QUICK_ACCESS -> {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.QUICK_ACCESS) }
-                }
-                WorkflowTip.SHARE_TO_FASTMASK -> {
-                    { shareGuidanceSheetVisible = true }
-                }
-                WorkflowTip.SWIPE_ACTIONS -> {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
-                }
-                WorkflowTip.HYGIENE_AUDIT -> callbacks.onOpenHygieneSheet
-                WorkflowTip.WATCH_ALERTS -> if (effectiveUiState.watchedCount == 0 && firstNonDeletedMask != null) {
-                    { callbacks.rowActions.onOpen(firstNonDeletedMask) }
-                } else {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.WATCH_ALERTS) }
-                }
-                WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { callbacks.rowActions.onPresent?.invoke(mask) } }
-                WorkflowTip.ROTATE_MASK -> firstNonDeletedMask?.let { mask -> { callbacks.rowActions.onOpen(mask) } }
-            }
-            WorkflowTipCard(
-                tip = currentTip,
-                stepNumber = currentTip.ordinal + 1,
-                totalSteps = WorkflowTip.entries.size,
-                onActionClick = tipAction,
-                onNextTip = callbacks.onNextWorkflowTip,
-                onDismiss = callbacks.onDismissWorkflowTips,
-            )
-        }
-    }
     val hygieneBanner: @Composable () -> Unit = {
         val nowSec by viewModel.nowSec.collectAsStateWithLifecycle()
         val isSearching by remember(viewModel.searchQuery) {
@@ -303,7 +235,6 @@ fun MaskedEmailListScreen(
             session = session,
             hygieneSummary = effectiveUiState.hygieneSummary,
             accountOnboarding = accountOnboarding,
-            showWorkflowTip = showWorkflowTip,
             isSelectionMode = effectiveUiState.isSelectionMode,
             isSearching = isSearching || effectiveUiState.appliedSearchQuery.isNotBlank(),
             nowMillis = nowMillis,
@@ -407,7 +338,6 @@ fun MaskedEmailListScreen(
                 onTutorialBounds = onTutorialBounds,
             ),
             demoBanner = demoBanner,
-            workflowTipCard = workflowTipCard,
             hygieneBanner = hygieneBanner,
         )
 
@@ -425,11 +355,6 @@ fun MaskedEmailListScreen(
                 onDismiss = { presentedMask = null },
             )
         }
-
-        ShareToFastMaskBottomSheet(
-            visible = shareGuidanceSheetVisible,
-            onDismiss = { shareGuidanceSheetVisible = false },
-        )
     }
 }
 
@@ -448,7 +373,6 @@ internal fun MaskedEmailListContent(
     selectionActions: ListSelectionActions = ListSelectionActions(),
     chromeActions: ListChromeActions = ListChromeActions(),
     demoBanner: @Composable () -> Unit = {},
-    workflowTipCard: @Composable () -> Unit = {},
     hygieneBanner: @Composable () -> Unit = {},
 ) {
     // Phones in landscape: a large collapsing bar plus pinned search and filters
@@ -547,7 +471,6 @@ internal fun MaskedEmailListContent(
                         rowActions = rowActions,
                         chromeActions = chromeActions,
                         demoBanner = demoBanner,
-                        workflowTipCard = workflowTipCard,
                         hygieneBanner = hygieneBanner,
                     )
                 }
@@ -578,26 +501,16 @@ internal fun MaskedEmailListContent(
     }
 }
 
-internal fun shouldShowWorkflowTip(
-    session: Session,
-    accountOnboarding: AccountOnboardingState,
-    isSelectionMode: Boolean,
-): Boolean = session == Session.ACCOUNT &&
-    !accountOnboarding.tipsDismissed &&
-    !isSelectionMode
-
 internal fun shouldShowHygieneBanner(
     session: Session,
     hygieneSummary: MaskHygieneSummary,
     accountOnboarding: AccountOnboardingState,
-    showWorkflowTip: Boolean,
     isSelectionMode: Boolean,
     isSearching: Boolean,
     nowMillis: Long,
 ): Boolean {
     if (session == Session.SIGNED_OUT) return false
     if (!hygieneSummary.hasFindings) return false
-    if (showWorkflowTip) return false
     if (isSelectionMode) return false
     if (isSearching) return false
 
@@ -634,8 +547,6 @@ internal class AccountBoundListCallbacks(
     val onDismissHygieneSheet: () -> Unit,
     val onSelectHygieneBucket: (MaskHygieneBucket) -> Unit,
     val onOpenHygieneMask: (MaskedEmail) -> Unit,
-    val onNextWorkflowTip: () -> Unit,
-    val onDismissWorkflowTips: () -> Unit,
     val onDismissHygieneBanner: (Int) -> Unit,
     val onDismissError: () -> Unit,
 )
@@ -840,20 +751,6 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onNextWorkflowTip = remember(viewModel, canDispatchAccountAction) {
-        {
-            if (canDispatchAccountAction()) {
-                viewModel.nextWorkflowTip()
-            }
-        }
-    }
-    val onDismissWorkflowTips = remember(viewModel, canDispatchAccountAction) {
-        {
-            if (canDispatchAccountAction()) {
-                viewModel.dismissWorkflowTips()
-            }
-        }
-    }
     val onDismissHygieneBanner = remember(viewModel, renderedBinding, canDispatchAccountAction) {
         { renderedFlaggedCount: Int ->
             if (canDispatchAccountAction()) {
@@ -897,8 +794,6 @@ internal fun rememberAccountBoundListCallbacks(
         onDismissHygieneSheet,
         onSelectHygieneBucket,
         onOpenHygieneMask,
-        onNextWorkflowTip,
-        onDismissWorkflowTips,
         onDismissHygieneBanner,
         onDismissError,
     ) {
@@ -932,8 +827,6 @@ internal fun rememberAccountBoundListCallbacks(
             onDismissHygieneSheet = onDismissHygieneSheet,
             onSelectHygieneBucket = onSelectHygieneBucket,
             onOpenHygieneMask = onOpenHygieneMask,
-            onNextWorkflowTip = onNextWorkflowTip,
-            onDismissWorkflowTips = onDismissWorkflowTips,
             onDismissHygieneBanner = onDismissHygieneBanner,
             onDismissError = onDismissError,
         )

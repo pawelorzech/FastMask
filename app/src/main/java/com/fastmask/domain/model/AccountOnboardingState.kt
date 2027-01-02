@@ -8,8 +8,6 @@ package com.fastmask.domain.model
  */
 data class AccountOnboardingState(
     val quickAccessPromptShown: Boolean = false,
-    val tipIndex: Int = 0,
-    val tipsDismissed: Boolean = false,
     val quickAccessPromptImpressions: Int = 0,
     val hygieneBannerDismissedCount: Int? = null,
     val hygieneBannerDismissedAtMillis: Long? = null,
