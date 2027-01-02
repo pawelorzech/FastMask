@@ -235,6 +235,7 @@ class MaskedEmailListViewModel @Inject constructor(
         if (generation == lastObservedGeneration || generation != sessionRepository.accountGeneration) return
         lastObservedGeneration = generation
         derivationPipeline.clearSearchQuery()
+        derivationPipeline.setHygieneSheetVisible(false)
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
         savedStateHandle.remove<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET)
@@ -703,13 +704,22 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkDisableSelected() = selectionBulkCoordinator.bulkDisableSelected()
 
-    fun bulkDisableMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDisableMasks(ids)
+    fun bulkDisableMasks(ids: Set<String>) {
+        if (_uiState.value.hygieneSheetVisible && _uiState.value.isHygieneReportLoading) return
+        selectionBulkCoordinator.bulkDisableMasks(ids)
+    }
 
     fun bulkArchiveSelected() = selectionBulkCoordinator.bulkArchiveSelected()
 
-    fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
+    fun bulkArchiveMasks(ids: Set<String>) {
+        if (_uiState.value.hygieneSheetVisible && _uiState.value.isHygieneReportLoading) return
+        selectionBulkCoordinator.bulkArchiveMasks(ids)
+    }
 
-    fun bulkDestroyMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDestroyMasks(ids)
+    fun bulkDestroyMasks(ids: Set<String>) {
+        if (_uiState.value.hygieneSheetVisible && _uiState.value.isHygieneReportLoading) return
+        selectionBulkCoordinator.bulkDestroyMasks(ids)
+    }
 
     fun bulkPinSelected() = selectionBulkCoordinator.bulkPinSelected()
 
@@ -752,24 +762,44 @@ class MaskedEmailListViewModel @Inject constructor(
         }
             ?: summary.firstNonEmptyBucket()
             ?: report.firstNonEmptyBucket()
-            ?: _uiState.value.selectedHygieneBucket
-            ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
-        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        if (bucket != null) {
+            savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        }
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
         _uiState.update { state ->
-            state.copy(
-                hygieneSheetVisible = true,
-                selectedHygieneBucket = bucket,
-            )
+            if (state.hygieneSheetVisible) {
+                state
+            } else {
+                state.copy(
+                    hygieneSheetVisible = true,
+                    hygieneReport = MaskHygieneReport.EMPTY,
+                    isHygieneReportLoading = true,
+                    selectedHygieneBucket = bucket ?: state.selectedHygieneBucket,
+                )
+            }
         }
+        derivationPipeline.setHygieneSheetVisible(true)
+        refreshHygieneIfDue()
     }
 
     fun dismissHygieneSheet() {
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        derivationPipeline.setHygieneSheetVisible(false)
         _uiState.update { state ->
-            if (!state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = false)
+            if (!state.hygieneSheetVisible &&
+                state.hygieneReport == MaskHygieneReport.EMPTY &&
+                !state.isHygieneReportLoading
+            ) {
+                state
+            } else {
+                state.copy(
+                    hygieneSheetVisible = false,
+                    hygieneReport = MaskHygieneReport.EMPTY,
+                    isHygieneReportLoading = false,
+                )
+            }
         }
     }
 
@@ -788,9 +818,12 @@ class MaskedEmailListViewModel @Inject constructor(
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = !inPane
+        derivationPipeline.setHygieneSheetVisible(false)
         _uiState.update { state ->
             state.copy(
                 hygieneSheetVisible = false,
+                hygieneReport = MaskHygieneReport.EMPTY,
+                isHygieneReportLoading = false,
                 selectedHygieneBucket = bucket,
             )
         }
@@ -808,8 +841,17 @@ class MaskedEmailListViewModel @Inject constructor(
             if (!_uiState.value.isSelectionMode) {
                 savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
                 _uiState.update { state ->
-                    if (state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = true)
+                    if (state.hygieneSheetVisible) {
+                        state
+                    } else {
+                        state.copy(
+                            hygieneSheetVisible = true,
+                            hygieneReport = MaskHygieneReport.EMPTY,
+                            isHygieneReportLoading = true,
+                        )
+                    }
                 }
+                derivationPipeline.setHygieneSheetVisible(true)
             }
         }
     }
@@ -862,6 +904,7 @@ data class MaskedEmailListUiState(
     val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
     val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
+    val isHygieneReportLoading: Boolean = false,
     val hygieneSummary: MaskHygieneSummary = hygieneReport.summary,
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,

@@ -163,7 +163,7 @@ object MaskHygieneAnalyzer {
                 flaggedIds.add(email.id)
             }
 
-            val host = ShareMaskResolver.canonicalHost(email.forDomain)
+            val host = email.canonicalHost
             if (host != null) {
                 when (val existing = hostState[host]) {
                     null -> hostState[host] = email.id

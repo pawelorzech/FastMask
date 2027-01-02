@@ -1336,6 +1336,214 @@ class CreateMaskedEmailViewModelTest {
         assertEquals("custom_", repo.lastCreateParams?.emailPrefix)
         assertEquals("custom_", viewModel.uiState.value.emailPrefix)
     }
+
+    @Test
+    fun `inactive CreateMaskedEmailViewModel skips host index rebuilds on cachedSnapshotUpdates and refreshes on reopen`() = runTest {
+        val base = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val initialMask = com.fastmask.testutil.mask(
+            id = "m-1",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(initialMask),
+                cachedAt = base,
+                contentUpdatedAt = base,
+            ),
+        )
+        var defaultDispatches = 0
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                defaultDispatches++
+                mainDispatcherRule.dispatcher.dispatch(context, block)
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "linear.app", defaultDispatcher = trackingDispatcher).apply {
+            nowProvider = { base }
+        }
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        // Mark pane inactive (as MasksWorkspace does when showing None or Detail).
+        viewModel.setActive(false)
+        defaultDispatches = 0
+
+        // Emit changed cache snapshots while inactive: zero indexing dispatches.
+        val linearMask = com.fastmask.testutil.mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.linear.app",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(initialMask, linearMask),
+            cachedAt = base.plusSeconds(5),
+            contentUpdatedAt = base.plusSeconds(5),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals("Inactive Create VM must not rebuild host index", 0, defaultDispatches)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        // Reopening the Create pane refreshes the index once and surfaces the new duplicate.
+        viewModel.setActive(true)
+        advanceUntilIdle()
+
+        assertEquals(1, defaultDispatches)
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        // Closing and reopening without any cache content change skips rebuilding.
+        viewModel.setActive(false)
+        defaultDispatches = 0
+        viewModel.setActive(true)
+        advanceUntilIdle()
+
+        assertEquals("Reopening with unchanged cache must not rebuild host index", 0, defaultDispatches)
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
+    fun `unchanged delta sync updating only cachedAt triggers zero index rebuilds while open`() = runTest {
+        val base = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val figmaMask = com.fastmask.testutil.mask(
+            id = "m-figma",
+            state = EmailState.ENABLED,
+            forDomain = "https://figma.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(figmaMask),
+                cachedAt = base,
+                contentUpdatedAt = base,
+            ),
+        )
+        var defaultDispatches = 0
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                defaultDispatches++
+                mainDispatcherRule.dispatcher.dispatch(context, block)
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "figma.com", defaultDispatcher = trackingDispatcher).apply {
+            nowProvider = { base }
+        }
+        advanceUntilIdle()
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        // Simulate unchanged JMAP delta sync: cachedAt advances, contentUpdatedAt & masks stay identical.
+        defaultDispatches = 0
+        repo.cached = repo.cached!!.copy(cachedAt = base.plusSeconds(10))
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals("Unchanged delta sync must not rebuild host index", 0, defaultDispatches)
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        // Changed delta sync updates contentUpdatedAt and masks -> rebuilds live.
+        val secondFigmaMask = com.fastmask.testutil.mask(
+            id = "m-figma-2",
+            state = EmailState.PENDING,
+            forDomain = "https://www.figma.com",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(figmaMask, secondFigmaMask),
+            cachedAt = base.plusSeconds(20),
+            contentUpdatedAt = base.plusSeconds(20),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals(1, defaultDispatches)
+        assertEquals(listOf("m-figma", "m-figma-2"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
+    fun `dismiss change cached data and reopen with delayed dispatcher does not expose stale duplicateMasks via resetForm or onDomainChange`() = runTest {
+        val base = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val oldFigmaMask = com.fastmask.testutil.mask(
+            id = "m-figma-old",
+            state = EmailState.ENABLED,
+            forDomain = "https://figma.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(oldFigmaMask),
+                cachedAt = base,
+                contentUpdatedAt = base,
+            ),
+        )
+        val queuedBlocks = ArrayDeque<Runnable>()
+        var pauseDefaultDispatcher = false
+        val controllableDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (pauseDefaultDispatcher) {
+                    queuedBlocks.addLast(block)
+                } else {
+                    mainDispatcherRule.dispatcher.dispatch(context, block)
+                }
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "figma.com", defaultDispatcher = controllableDispatcher).apply {
+            nowProvider = { base }
+        }
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+        assertEquals(listOf("m-figma-old"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        // Close Create pane -> duplicateMasks cleared and host index invalidated.
+        viewModel.setActive(false)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+
+        // While inactive, cached data changes: oldFigmaMask is removed and replaced by a different mask.
+        val replacementMask = com.fastmask.testutil.mask(
+            id = "m-figma-new",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.figma.com",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(replacementMask),
+            cachedAt = base.plusSeconds(5),
+            contentUpdatedAt = base.plusSeconds(5),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        // MasksWorkspace may call resetForm(forDomain) before setActive(true) runs.
+        viewModel.resetForm(forDomain = "figma.com")
+        assertTrue(
+            "resetForm while inactive must not expose stale duplicateMasks",
+            viewModel.uiState.value.duplicateMasks.isEmpty(),
+        )
+
+        // Pause defaultDispatcher and reopen: stale m-figma-old must stay hidden and loading must be active.
+        pauseDefaultDispatcher = true
+        viewModel.setActive(true)
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertTrue(viewModel.uiState.value.isCheckingDuplicates)
+        assertTrue(queuedBlocks.isNotEmpty())
+
+        // Typing the domain again while the fresh index is still computing must NOT expose stale duplicates.
+        viewModel.onDomainChange("https://figma.com")
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertTrue(viewModel.uiState.value.isCheckingDuplicates)
+
+        // Release delayed dispatcher: only the fresh replacement mask is exposed and loading clears.
+        pauseDefaultDispatcher = false
+        while (queuedBlocks.isNotEmpty()) {
+            mainDispatcherRule.dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, queuedBlocks.removeFirst())
+        }
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+        assertEquals(listOf("m-figma-new"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
 }
 
 private class BlockingDefaultPrefixSetting(

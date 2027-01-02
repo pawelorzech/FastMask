@@ -66,6 +66,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
     MaskHygieneBottomSheet(
         visible = hygieneSheetVisible,
         report = uiState.hygieneReport,
+        isLoading = uiState.isHygieneReportLoading,
         isBulkUpdating = uiState.isBulkUpdating,
         isOffline = uiState.cachedAt != null,
         selectedBucket = uiState.selectedHygieneBucket,

@@ -14,21 +14,54 @@ object MaskedEmailMetadata {
         val value = raw.trim()
         if (value.isEmpty()) return ""
 
-        val withScheme = if (SCHEME.matchesAt(value, 0)) value else "https://$value"
-        val candidate = withAsciiHost(stripPathQueryAndFragment(withScheme))
-        val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
-        val scheme = uri.scheme?.lowercase(Locale.ROOT)
-        if (scheme != "http" && scheme != "https") return null
-        if (uri.userInfo != null) return null
-        val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+        val uri = parseValidatedOriginUri(value) ?: return null
+        val scheme = uri.scheme.lowercase(Locale.ROOT)
+        val host = uri.host.lowercase(Locale.ROOT)
 
         return runCatching {
             URI(scheme, null, host, uri.port, null, null, null).toASCIIString()
         }.getOrNull()
     }
 
-    private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+    /**
+     * Extracts the canonical lowercase host from [raw] with any leading `www.` stripped,
+     * applying the exact same scheme, authority, userinfo, and Punycode validation as
+     * [normalizeForDomain] in a single [URI] parse pass.
+     */
+    fun canonicalHost(raw: String?): String? {
+        val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val uri = parseValidatedOriginUri(value) ?: return null
+        return uri.host
+            ?.lowercase(Locale.ROOT)
+            ?.removePrefix("www.")
+            ?.takeIf { it.isNotEmpty() }
+    }
+
     private val AUTHORITY = Regex("^([A-Za-z][A-Za-z0-9+.-]*://)([^/?#@]*)")
+
+    private fun parseValidatedOriginUri(trimmed: String): URI? {
+        val withScheme = if (hasSchemePrefix(trimmed)) trimmed else "https://$trimmed"
+        val candidate = withAsciiHost(stripPathQueryAndFragment(withScheme))
+        val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") return null
+        if (uri.userInfo != null) return null
+        if (uri.host == null) return null
+        return uri
+    }
+
+    private fun hasSchemePrefix(value: String): Boolean {
+        val separator = value.indexOf("://")
+        if (separator <= 0) return false
+        val first = value[0]
+        if (first !in 'A'..'Z' && first !in 'a'..'z') return false
+        for (i in 1 until separator) {
+            val c = value[i]
+            val valid = c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c == '+' || c == '.' || c == '-'
+            if (!valid) return false
+        }
+        return true
+    }
 
     /**
      * `normalizeForDomain` only keeps scheme and authority. Stripping the path, query, and fragment
@@ -49,6 +82,7 @@ object MaskedEmailMetadata {
      * converted stays as typed and is refused by the parse that follows.
      */
     private fun withAsciiHost(candidate: String): String {
+        if (candidate.all { it.code < 128 }) return candidate
         val match = AUTHORITY.find(candidate) ?: return candidate
         val authority = match.groupValues[2]
         if (authority.all { it.code < 128 }) return candidate
