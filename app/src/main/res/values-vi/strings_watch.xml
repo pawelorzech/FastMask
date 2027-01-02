@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">Cảnh báo theo dõi đã tạm dừng · Kênh đã tắt tiếng · Chạm để bật</string>
     <string name="watch_detail_demo_caption">Cảnh báo theo dõi cần tài khoản Fastmail</string>
     <string name="settings_watch_alerts_demo">Cần tài khoản Fastmail</string>
+    <string name="settings_watch_empty_hint">Mở bất kỳ mặt nạ nào và nhấn Theo dõi để nhận thông báo khi có thư mới đến.</string>
 </resources>

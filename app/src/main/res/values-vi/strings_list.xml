@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">Chia sẻ trực tiếp</string>
     <string name="list_tip_qr_body">Mở menu của mặt nạ để hiển thị mã QR có thể quét hoặc cách đánh vần ngữ âm NATO.</string>
     <string name="list_tip_qr_action">Thử ngay</string>
+    <string name="list_tip_rotate_title">Đổi mặt nạ bị lộ</string>
+    <string name="list_tip_rotate_body">Nhận được thư rác? Mở một mặt nạ và nhấn Đổi mặt nạ để tạo địa chỉ mới mà vẫn giữ nguyên ghi chú trang web.</string>
+    <string name="list_tip_rotate_action">Thử ngay</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="other">%d mặt nạ cần xem lại</item>
     </plurals>

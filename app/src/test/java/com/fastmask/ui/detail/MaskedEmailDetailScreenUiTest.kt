@@ -313,17 +313,19 @@ class MaskedEmailDetailScreenUiTest {
         val copyNode = composeRule.onNodeWithText(string(R.string.email_detail_copy_email))
         val pinNode = composeRule.onNodeWithContentDescription(string(R.string.action_pin))
         val moreActionsNode = composeRule.onNodeWithContentDescription(string(R.string.list_more_actions))
+        val watchNode = composeRule.onNodeWithText(string(R.string.action_watch))
+        val rotateNode = composeRule.onNodeWithText(string(R.string.action_rotate_mask))
 
         copyNode.assertIsDisplayed()
         pinNode.assertIsDisplayed()
         moreActionsNode.assertIsDisplayed()
+        watchNode.assertIsDisplayed()
+        rotateNode.assertIsDisplayed()
 
-        // Secondary actions moved out of the body cluster into the top bar and overflow menu.
+        // Show full screen and Share stay inside the overflow menu; Pin stays in the top bar.
         composeRule.onNodeWithText(string(R.string.action_pin)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.action_show_full_screen)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.action_share)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.action_watch)).assertDoesNotExist()
 
         // Top-bar Pin and More actions sit side by side in the top bar.
         val pinBounds = pinNode.getUnclippedBoundsInRoot()
@@ -331,18 +333,30 @@ class MaskedEmailDetailScreenUiTest {
         assertTrue("Pin and More actions should share top-bar row", kotlin.math.abs(pinBounds.top.value - moreBounds.top.value) < 8f)
         assertTrue("More actions should sit to the right of Pin", moreBounds.left >= pinBounds.right)
 
-        // Minimum 48dp touch target on Copy, Pin, and More actions.
+        // Watch and Rotate mask sit side by side in the detail body.
+        val watchBounds = watchNode.getUnclippedBoundsInRoot()
+        val rotateBounds = rotateNode.getUnclippedBoundsInRoot()
+        assertTrue("Watch and Rotate should share a row", kotlin.math.abs(watchBounds.top.value - rotateBounds.top.value) < 8f)
+        assertTrue("Rotate should sit to the right of Watch", rotateBounds.left >= watchBounds.right)
+
+        // Minimum 48dp touch target on Copy, Pin, More actions, Watch, and Rotate.
         val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
         val minTouchPx = 48f * density
         val copyTouch = copyNode.fetchSemanticsNode().touchBoundsInRoot
         val pinTouch = pinNode.fetchSemanticsNode().touchBoundsInRoot
         val moreTouch = moreActionsNode.fetchSemanticsNode().touchBoundsInRoot
+        val watchTouch = watchNode.fetchSemanticsNode().touchBoundsInRoot
+        val rotateTouch = rotateNode.fetchSemanticsNode().touchBoundsInRoot
         assertTrue("Copy touch height >= 48dp", copyTouch.height >= minTouchPx - 1f)
         assertTrue("Copy touch width >= 48dp", copyTouch.width >= minTouchPx - 1f)
         assertTrue("Pin touch height >= 48dp", pinTouch.height >= minTouchPx - 1f)
         assertTrue("Pin touch width >= 48dp", pinTouch.width >= minTouchPx - 1f)
         assertTrue("More actions touch height >= 48dp", moreTouch.height >= minTouchPx - 1f)
         assertTrue("More actions touch width >= 48dp", moreTouch.width >= minTouchPx - 1f)
+        assertTrue("Watch touch height >= 48dp", watchTouch.height >= minTouchPx - 1f)
+        assertTrue("Watch touch width >= 48dp", watchTouch.width >= minTouchPx - 1f)
+        assertTrue("Rotate touch height >= 48dp", rotateTouch.height >= minTouchPx - 1f)
+        assertTrue("Rotate touch width >= 48dp", rotateTouch.width >= minTouchPx - 1f)
 
         // Details section, Note, and Domain fields are visible above the fold with zero scrolling.
         composeRule.onNodeWithText(string(R.string.email_detail_edit_title)).assertIsDisplayed()
@@ -493,14 +507,21 @@ class MaskedEmailDetailScreenUiTest {
     }
 
     @Test
-    fun rotateButtonShownForNonDeletedMaskAndHiddenForDeletedMask() {
+    fun rotateButtonShownForNonDeletedMaskAndNotDuplicatedInOverflowMenu() {
         val activeRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val activeVm = createViewModel(activeRepo)
         setDetailScreen(activeVm)
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(string(R.string.action_watch)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsDisplayed()
+
+        // Overflow menu keeps only Show full screen and Share (no duplicate Watch or Rotate items).
         openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_show_full_screen)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_share)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(string(R.string.action_rotate_mask)).assertCountEquals(1)
+        composeRule.onAllNodesWithText(string(R.string.action_watch)).assertCountEquals(1)
     }
 
     @Test
@@ -509,6 +530,9 @@ class MaskedEmailDetailScreenUiTest {
         val deletedVm = createViewModel(deletedRepo)
         setDetailScreen(deletedVm)
         composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.action_watch)).assertDoesNotExist()
 
         openMoreActionsMenu()
         composeRule.onNodeWithText(string(R.string.action_show_full_screen)).assertIsDisplayed()
@@ -539,8 +563,7 @@ class MaskedEmailDetailScreenUiTest {
         }
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
@@ -578,8 +601,7 @@ class MaskedEmailDetailScreenUiTest {
         )
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.email_detail_rotate_pause_now_title)).performScrollTo().assertIsDisplayed()
@@ -662,8 +684,7 @@ class MaskedEmailDetailScreenUiTest {
         setDetailScreen(viewModel)
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
@@ -695,8 +716,7 @@ class MaskedEmailDetailScreenUiTest {
         setDetailScreen(viewModel, onRotated = { capturedNotice = it }, onCopyEmail = { true })
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
 
         composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
@@ -809,15 +829,13 @@ class MaskedEmailDetailScreenUiTest {
         setDetailScreen(viewModel)
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
-            .assertDoesNotExist()
-        openMoreActionsMenu()
         composeRule.onNodeWithText(string(R.string.action_watch))
+            .performScrollTo()
             .assertIsDisplayed()
             .assertIsNotEnabled()
         composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .performScrollTo()
             .assertIsDisplayed()
-            .assertIsNotEnabled()
         assertEquals(0, watchedRepo.toggleCalls)
     }
 
@@ -1236,8 +1254,7 @@ class MaskedEmailDetailScreenUiTest {
         setDetailScreen(viewModel = viewModel)
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
         assertTrue(viewModel.uiState.value.rotation.isOpen)
         composeRule.onNodeWithText(string(R.string.action_cancel)).performScrollTo()
@@ -1346,8 +1363,7 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
         // Neighboring controls remain enabled so inline error retry flows stay intact.
         composeRule.onNodeWithText(string(R.string.email_detail_delete)).performScrollTo().assertIsEnabled()
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsEnabled()
     }
 
     @Test
@@ -1412,9 +1428,8 @@ class MaskedEmailDetailScreenUiTest {
 
         composeRule.onNodeWithContentDescription(string(R.string.action_pin)).assertIsDisplayed()
         composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.action_watch)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_watch)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -1466,9 +1481,8 @@ class MaskedEmailDetailScreenUiTest {
 
         // Ensure actions are initially mounted and enabled before pausing the clock.
         composeRule.onNodeWithContentDescription(string(R.string.action_pin)).assertIsEnabled()
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertIsEnabled()
-        composeRule.onNodeWithText(string(R.string.action_watch)).assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.action_watch)).performScrollTo().assertIsEnabled()
 
         try {
             composeRule.mainClock.autoAdvance = false
@@ -1478,14 +1492,18 @@ class MaskedEmailDetailScreenUiTest {
             }
             composeRule.mainClock.advanceTimeByFrame()
 
-            // Mid-exit animation: Pin is still in the tree, but immediately disabled and ignores taps.
-            // Rotate and Watch are immediately removed from the overflow menu when deleted.
+            // Mid-exit animation: Pin, Watch, and Rotate are still in the tree, but immediately disabled and ignore taps.
             val pinNode = composeRule.onNodeWithContentDescription(string(R.string.action_pin))
             pinNode.assertExists().assertIsNotEnabled()
             pinNode.performClick()
 
-            composeRule.onNodeWithText(string(R.string.action_watch)).assertDoesNotExist()
-            composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
+            val watchNode = composeRule.onNodeWithText(string(R.string.action_watch))
+            watchNode.assertExists().assertIsNotEnabled()
+            watchNode.performClick()
+
+            val rotateNode = composeRule.onNodeWithText(string(R.string.action_rotate_mask))
+            rotateNode.assertExists().assertIsNotEnabled()
+            rotateNode.performClick()
 
             composeRule.mainClock.advanceTimeByFrame()
 
@@ -1525,8 +1543,7 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         // Open the rotate discard confirmation while the mask is active with dirty edits.
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
 
@@ -1542,8 +1559,7 @@ class MaskedEmailDetailScreenUiTest {
         assertEquals("Unsaved draft", viewModel.uiState.value.editedDescription)
 
         // Re-open and transition the mask state to DELETED: stale rotate confirmation is dismissed and stays dismissed on restore.
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
 
@@ -1591,7 +1607,7 @@ class MaskedEmailDetailScreenUiTest {
     }
 
     @Test
-    fun watchMenuItemTogglesBetweenWatchAndStopWatchingAndCaptionOpensSettings() {
+    fun watchBodyButtonTogglesBetweenWatchAndStopWatchingAndCaptionOpensSettings() {
         val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val viewModel = createViewModel(repo, watchedRepo = watchedRepo)
@@ -1599,8 +1615,11 @@ class MaskedEmailDetailScreenUiTest {
         setDetailScreen(viewModel, onNavigateToSettings = { settingsOpened = true })
         composeRule.waitForIdle()
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_watch)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(string(R.string.action_watch))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            .performClick()
         composeRule.waitForIdle()
 
         assertTrue(viewModel.uiState.value.isWatched)
@@ -1613,8 +1632,11 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
         assertTrue(settingsOpened)
 
-        openMoreActionsMenu()
-        composeRule.onNodeWithText(string(R.string.action_stop_watching)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(string(R.string.action_stop_watching))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(hasStateDescription(string(R.string.filter_watched)))
+            .performClick()
         composeRule.waitForIdle()
 
         assertFalse(viewModel.uiState.value.isWatched)

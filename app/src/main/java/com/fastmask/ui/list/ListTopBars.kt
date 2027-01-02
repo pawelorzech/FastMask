@@ -51,6 +51,7 @@ import com.fastmask.ui.adaptive.ActionTooltip
 @Composable
 internal fun ListTopBar(
     uiState: MaskedEmailListUiState,
+    showQueryControls: Boolean,
     compactHeight: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
     selectionActions: ListSelectionActions,
@@ -91,6 +92,7 @@ internal fun ListTopBar(
         } else {
             NormalListTopBar(
                 uiState = uiState,
+                showQueryControls = showQueryControls,
                 compactHeight = compactHeight,
                 scrollBehavior = scrollBehavior,
                 onRandomMask = onRandomMask,
@@ -163,6 +165,7 @@ private fun SelectionTopBar(
 @Composable
 private fun NormalListTopBar(
     uiState: MaskedEmailListUiState,
+    showQueryControls: Boolean,
     compactHeight: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
     onRandomMask: () -> Unit,
@@ -237,30 +240,32 @@ private fun NormalListTopBar(
                 }
             }
         }
-        val sortTooltip = stringResource(R.string.list_sort_title)
-        val sortDescription = stringResource(
-            R.string.list_sort_action_description,
-            stringResource(uiState.sort.field.labelRes),
-            stringResource(uiState.sort.directionLabelRes()),
-        )
-        ActionTooltip(label = sortTooltip) {
-            IconButton(onClick = onOpenSortSheet) {
-                Box(modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.SwapVert,
-                        contentDescription = sortDescription,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                    if (!uiState.sort.isDefault) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(8.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape,
-                                ),
+        if (showQueryControls) {
+            val sortTooltip = stringResource(R.string.list_sort_title)
+            val sortDescription = stringResource(
+                R.string.list_sort_action_description,
+                stringResource(uiState.sort.field.labelRes),
+                stringResource(uiState.sort.directionLabelRes()),
+            )
+            ActionTooltip(label = sortTooltip) {
+                IconButton(onClick = onOpenSortSheet) {
+                    Box(modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.SwapVert,
+                            contentDescription = sortDescription,
+                            modifier = Modifier.align(Alignment.Center),
                         )
+                        if (!uiState.sort.isDefault) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        }
                     }
                 }
             }

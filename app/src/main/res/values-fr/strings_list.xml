@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">Partagez en personne</string>
     <string name="list_tip_qr_body">Ouvrez le menu d\'un masque pour afficher un code QR scannable ou l\'épellation phonétique OTAN.</string>
     <string name="list_tip_qr_action">Essayer</string>
+    <string name="list_tip_rotate_title">Remplacer un masque compromis</string>
+    <string name="list_tip_rotate_body">Vous recevez du spam ? Ouvrez un masque et appuyez sur Remplacer le masque pour créer une nouvelle adresse en gardant vos notes.</string>
+    <string name="list_tip_rotate_action">Essayer</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="one">%d masque à vérifier</item>
         <item quantity="many">%d masques à vérifier</item>

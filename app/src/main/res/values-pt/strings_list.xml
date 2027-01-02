@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">Compartilhe pessoalmente</string>
     <string name="list_tip_qr_body">Abra o menu de uma máscara para mostrar um código QR escaneável ou a soletração fonética da OTAN.</string>
     <string name="list_tip_qr_action">Testar agora</string>
+    <string name="list_tip_rotate_title">Substituir uma máscara comprometida</string>
+    <string name="list_tip_rotate_body">Recebendo spam? Abra uma máscara e toque em Substituir máscara para criar um novo endereço mantendo suas notas do site.</string>
+    <string name="list_tip_rotate_action">Testar agora</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="one">%d máscara para revisar</item>
         <item quantity="many">%d máscaras para revisar</item>

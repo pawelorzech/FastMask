@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">Поділіться особисто</string>
     <string name="list_tip_qr_body">Відкрийте меню маски, щоб показати QR-код для сканування або фонетичне читання НАТО.</string>
     <string name="list_tip_qr_action">Спробувати</string>
+    <string name="list_tip_rotate_title">Замінити скомпрометовану маску</string>
+    <string name="list_tip_rotate_body">Надходить спам? Відкрийте маску й торкніться «Замінити маску», щоб створити нову адресу та зберегти нотатки про сайт.</string>
+    <string name="list_tip_rotate_action">Спробувати</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="one">%d маска для перевірки</item>
         <item quantity="few">%d маски для перевірки</item>

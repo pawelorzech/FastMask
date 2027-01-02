@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">当面分享地址</string>
     <string name="list_tip_qr_body">打开掩码菜单即可展示可扫描的二维码或北约音标拼读。</string>
     <string name="list_tip_qr_action">立即试用</string>
+    <string name="list_tip_rotate_title">轮换已泄露的掩码</string>
+    <string name="list_tip_rotate_body">收到垃圾邮件？打开掩码并点击“轮换掩码”，即可在保留网站备注的同时创建新地址。</string>
+    <string name="list_tip_rotate_action">立即试用</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="other">%d 个掩码待检查</item>
     </plurals>

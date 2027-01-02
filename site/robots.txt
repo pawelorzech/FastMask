@@ -22,6 +22,9 @@ Allow: /
 User-agent: PerplexityBot
 Allow: /
 
+User-agent: Perplexity-User
+Allow: /
+
 User-agent: Google-Extended
 Allow: /
 
@@ -29,3 +32,4 @@ User-agent: Applebot-Extended
 Allow: /
 
 Sitemap: https://fastmask.pnut.pl/sitemap.txt
+

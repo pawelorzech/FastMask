@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">หยุดการแจ้งเตือนการติดตามชั่วคราว · ปิดเสียงช่องแล้ว · แตะเพื่อเปิด</string>
     <string name="watch_detail_demo_caption">การแจ้งเตือนการติดตามต้องใช้บัญชี Fastmail</string>
     <string name="settings_watch_alerts_demo">ต้องใช้บัญชี Fastmail</string>
+    <string name="settings_watch_empty_hint">เปิดมาสก์ใดก็ได้แล้วแตะติดตามเพื่อรับการแจ้งเตือนเมื่อมีอีเมลใหม่เข้ามา</string>
 </resources>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -50,7 +49,6 @@ import com.fastmask.ui.theme.LocalDarkTheme
 import com.fastmask.ui.theme.style
 import com.fastmask.ui.theme.seedScheme
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColorSwatchRow(
     selected: Accent,

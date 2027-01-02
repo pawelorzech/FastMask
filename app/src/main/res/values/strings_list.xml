@@ -66,6 +66,9 @@
     <string name="list_tip_qr_title">Share in person</string>
     <string name="list_tip_qr_body">Open a mask\'s menu to show a scannable QR code or NATO phonetic spelling.</string>
     <string name="list_tip_qr_action">Try now</string>
+    <string name="list_tip_rotate_title">Rotate a compromised mask</string>
+    <string name="list_tip_rotate_body">Getting spam? Open a mask and tap Rotate mask to create a fresh address while keeping your site notes.</string>
+    <string name="list_tip_rotate_action">Try now</string>
     <plurals name="list_hygiene_banner_title">
         <item quantity="one">%d mask to review</item>
         <item quantity="other">%d masks to review</item>

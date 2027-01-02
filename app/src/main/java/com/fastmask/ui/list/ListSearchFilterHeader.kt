@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 internal fun ListSearchFilterHeader(
     uiState: MaskedEmailListUiState,
+    showQueryControls: Boolean,
     searchQueryFlow: StateFlow<String>,
     compactHeight: Boolean,
     inPane: Boolean,
@@ -58,9 +59,6 @@ internal fun ListSearchFilterHeader(
     val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
     val enterEffects = motion.defaultEffectsSpec<Float>()
     val exitEffects = motion.fastEffectsSpec<Float>()
-
-    val filterCounts = uiState.filterCounts
-    val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
     // The list is a cached snapshot — say so. Showing masks that
     // may since have been deleted or renamed without marking them
@@ -107,70 +105,75 @@ internal fun ListSearchFilterHeader(
         }
     }
 
-    // Once the app bar collapses, this block takes the bar's scrolled
-    // colour and real breathing room, so bar + search + filters read as
-    // one header. In landscape the whole block scrolls away with the list.
-    val background = MaterialTheme.colorScheme.background
-    val scrolledBackground = MaterialTheme.colorScheme.surfaceContainer
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (compactHeight) with(headerState) { Modifier.collapsing() } else Modifier,
-            )
-            .then(if (compactHeight) Modifier.draggable(headerState.dragState, Orientation.Vertical) else Modifier)
-            .drawBehind {
-                val headerColor = if (compactHeight) {
-                    background
-                } else {
-                    lerp(background, scrolledBackground, scrollBehavior.state.collapsedFraction)
-                }
-                drawRect(headerColor)
-            }
-            .padding(top = 12.dp, bottom = 12.dp)
-            .then(if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List)),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
-        SearchFieldSection(
-            searchQueryFlow = searchQueryFlow,
-            onQueryChange = queryActions.onSearchQueryChange,
-            focusRequester = searchFocusRequester,
+    if (showQueryControls) {
+        val filterCounts = uiState.filterCounts
+        val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
+
+        // Once the app bar collapses, this block takes the bar's scrolled
+        // colour and real breathing room, so bar + search + filters read as
+        // one header. In landscape the whole block scrolls away with the list.
+        val background = MaterialTheme.colorScheme.background
+        val scrolledBackground = MaterialTheme.colorScheme.surfaceContainer
+        Column(
             modifier = Modifier
-                .padding(horizontal = ListGutter)
-                .onGloballyPositioned { coords ->
-                    coords.boundsOnScreen()?.let { chromeActions.onTutorialBounds(TutorialTarget.SEARCH, it) }
-                },
-        )
-
-        FilterGroup(
-            selected = uiState.selectedFilter,
-            counts = filterCounts,
-            onSelect = queryActions.onFilterSelect,
-            hasPinnedMasks = uiState.pinnedCount > 0,
-            hasWatchedMasks = uiState.watchedCount > 0,
-            modifier = Modifier.onGloballyPositioned { coords ->
-                val full = coords.boundsOnScreen() ?: return@onGloballyPositioned
-                chromeActions.onTutorialBounds(
-                    TutorialTarget.FILTER,
-                    Rect(
-                        left = full.left + gutterPx,
-                        top = full.top,
-                        right = full.right - gutterPx,
-                        bottom = full.bottom,
-                    ),
+                .fillMaxWidth()
+                .then(
+                    if (compactHeight) with(headerState) { Modifier.collapsing() } else Modifier,
                 )
-            },
-        )
+                .then(if (compactHeight) Modifier.draggable(headerState.dragState, Orientation.Vertical) else Modifier)
+                .drawBehind {
+                    val headerColor = if (compactHeight) {
+                        background
+                    } else {
+                        lerp(background, scrolledBackground, scrollBehavior.state.collapsedFraction)
+                    }
+                    drawRect(headerColor)
+                }
+                .padding(top = 12.dp, bottom = 12.dp)
+                .then(if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List)),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
+            SearchFieldSection(
+                searchQueryFlow = searchQueryFlow,
+                onQueryChange = queryActions.onSearchQueryChange,
+                focusRequester = searchFocusRequester,
+                modifier = Modifier
+                    .padding(horizontal = ListGutter)
+                    .onGloballyPositioned { coords ->
+                        coords.boundsOnScreen()?.let { chromeActions.onTutorialBounds(TutorialTarget.SEARCH, it) }
+                    },
+            )
 
-        SearchResultCount(
-            searchQueryFlow = searchQueryFlow,
-            appliedSearchQuery = uiState.appliedSearchQuery,
-            totalEmailsCount = uiState.emails.size,
-            filteredEmailsCount = uiState.filteredEmails.size,
-            selectedFilter = uiState.selectedFilter,
-            allMatchesCount = allMatchesCount,
-        )
+            FilterGroup(
+                selected = uiState.selectedFilter,
+                counts = filterCounts,
+                onSelect = queryActions.onFilterSelect,
+                hasPinnedMasks = uiState.pinnedCount > 0,
+                hasWatchedMasks = uiState.watchedCount > 0,
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    val full = coords.boundsOnScreen() ?: return@onGloballyPositioned
+                    chromeActions.onTutorialBounds(
+                        TutorialTarget.FILTER,
+                        Rect(
+                            left = full.left + gutterPx,
+                            top = full.top,
+                            right = full.right - gutterPx,
+                            bottom = full.bottom,
+                        ),
+                    )
+                },
+            )
+
+            SearchResultCount(
+                searchQueryFlow = searchQueryFlow,
+                appliedSearchQuery = uiState.appliedSearchQuery,
+                totalEmailsCount = uiState.emails.size,
+                filteredEmailsCount = uiState.filteredEmails.size,
+                selectedFilter = uiState.selectedFilter,
+                allMatchesCount = allMatchesCount,
+            )
+        }
     }
 }
 

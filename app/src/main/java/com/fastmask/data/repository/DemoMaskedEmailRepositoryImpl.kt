@@ -9,6 +9,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.applyUpdate
 import com.fastmask.domain.model.normalized
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import kotlinx.coroutines.channels.BufferOverflow
@@ -46,6 +47,8 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
     override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
 
     override val cachedSnapshotUpdates: Flow<Unit> = emptyFlow()
+
+    override val cachedSnapshotUpdateEvents: Flow<CachedSnapshotUpdate> = emptyFlow()
 
     private suspend fun emitChange(change: MaskedEmailChange) {
         if (!_changes.tryEmit(change)) {
