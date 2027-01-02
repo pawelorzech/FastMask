@@ -6,6 +6,12 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+enum class CachedSnapshotUpdate {
+    CONTENT,
+    FRESHNESS,
+}
 
 sealed interface MaskedEmailChange {
     val accountGeneration: Long?
@@ -53,6 +59,14 @@ interface MaskedEmailRepository {
      * Implementations without an offline cache may return an empty flow.
      */
     val cachedSnapshotUpdates: Flow<Unit>
+
+    /**
+     * Typed counterpart to [cachedSnapshotUpdates] that distinguishes snapshot content changes
+     * ([CachedSnapshotUpdate.CONTENT]) from freshness-only validations
+     * ([CachedSnapshotUpdate.FRESHNESS]).
+     */
+    val cachedSnapshotUpdateEvents: Flow<CachedSnapshotUpdate>
+        get() = cachedSnapshotUpdates.map { CachedSnapshotUpdate.CONTENT }
 
     suspend fun getMaskedEmails(): Result<List<MaskedEmail>>
 
