@@ -834,12 +834,14 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun onSearchQueryChange(query: String) = derivationPipeline.onSearchQueryChange(query)
 
-    fun recordRecentSearch(query: String = searchQuery.value) {
+    fun recordRecentSearch(
+        query: String = searchQuery.value,
+        expectedGeneration: Long = sessionRepository.accountGeneration,
+    ) {
         val trimmed = query.trim().take(MAX_SEARCH_QUERY_LENGTH).trim()
         if (trimmed.isEmpty()) return
-        val generation = sessionRepository.accountGeneration
         viewModelScope.launch(QuietWriteFailure) {
-            recentSearchesRepository.record(trimmed, expectedGeneration = generation)
+            recentSearchesRepository.record(trimmed, expectedGeneration = expectedGeneration)
         }
     }
 

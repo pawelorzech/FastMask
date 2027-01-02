@@ -439,4 +439,5 @@
     <string name="settings_clear_search_history">Effacer l\'historique de recherche</string>
     <string name="settings_clear_search_history_description">Supprimer les recherches d\'alias récentes enregistrées sur cet appareil</string>
     <string name="settings_search_history_cleared">Historique de recherche effacé</string>
+    <string name="settings_search_history_clear_failed">Impossible d\'effacer l\'historique de recherche. Réessayez.</string>
 </resources>

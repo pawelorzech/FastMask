@@ -26,6 +26,7 @@ import javax.inject.Singleton
 class RecentSearchesStore internal constructor(
     private val filesDirProvider: (() -> File)?,
     private val crypto: AesGcmCrypto?,
+    private val deleteFile: (File) -> Boolean = { it.delete() },
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
@@ -89,25 +90,37 @@ class RecentSearchesStore internal constructor(
             val updated = removeQuery(existing, normalized)
             if (updated == existing) return
             if (updated.isEmpty()) {
-                file.delete()
-                temp.delete()
-                memoryCache = null
-                revisions.update { it + 1L }
+                val targetDeleted = deleteIfExists(file)
+                val tempDeleted = deleteIfExists(temp)
+                if (targetDeleted && tempDeleted) {
+                    memoryCache = null
+                    revisions.update { it + 1L }
+                }
             } else if (writeLocked(file, temp, cipher, owner, updated)) {
                 revisions.update { it + 1L }
             }
         }
     }
 
-    fun clear() {
+    fun clear(): Boolean {
         val file = targetFile()
         val temp = tempFile()
-        synchronized(diskLock) {
-            runCatching { file?.delete() }
-            runCatching { temp?.delete() }
-            memoryCache = null
-            revisions.update { it + 1L }
+        return synchronized(diskLock) {
+            val targetDeleted = deleteIfExists(file)
+            val tempDeleted = deleteIfExists(temp)
+            if (targetDeleted && tempDeleted) {
+                memoryCache = null
+                revisions.update { it + 1L }
+                true
+            } else {
+                false
+            }
         }
+    }
+
+    private fun deleteIfExists(file: File?): Boolean {
+        if (file == null || !file.exists()) return true
+        return runCatching { deleteFile(file) && !file.exists() }.getOrDefault(false)
     }
 
     private fun readLocked(owner: String): List<String> {

@@ -4,6 +4,7 @@ import com.fastmask.data.local.AesGcmEnvelopeCipher
 import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.testutil.FakeSessionRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -55,7 +56,7 @@ class RecentSearchesRepositoryImplTest {
         repo.remove("github")
         assertEquals(listOf("amazon.com"), repo.recentSearches.first())
 
-        repo.clear()
+        assertEquals(ClearRecentSearchesResult.CLEARED, repo.clear())
         assertEquals(emptyList<String>(), repo.recentSearches.first())
     }
 
@@ -89,6 +90,78 @@ class RecentSearchesRepositoryImplTest {
         sessionRepo.signOut()
         assertEquals(emptyList<String>(), repo.recentSearches.first())
         repo.record("ignored-while-signed-out")
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+        assertEquals(ClearRecentSearchesResult.STALE, repo.clear())
+    }
+
+    @Test
+    fun `clear reports STALE on generation mismatch and FAILED when store deletion fails`() = runTest {
+        val dir = temp.newFolder("clear-outcomes")
+        var allowDelete = false
+        val store = RecentSearchesStore(
+            filesDirProvider = { dir },
+            crypto = testCrypto(),
+            deleteFile = { file -> if (allowDelete) file.delete() else false },
+        )
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } returns "token-a"
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val repo = RecentSearchesRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            ioDispatcher = UnconfinedTestDispatcher(),
+        )
+
+        val currentGen = sessionRepo.accountGeneration
+        repo.record("linear", expectedGeneration = currentGen)
+        assertEquals(listOf("linear"), repo.recentSearches.first())
+
+        // Stale generation clear does not apply and reports STALE.
+        assertEquals(ClearRecentSearchesResult.STALE, repo.clear(expectedGeneration = currentGen + 42L))
+        assertEquals(listOf("linear"), repo.recentSearches.first())
+
+        // Failed durable delete reports FAILED and retains entries.
+        assertEquals(ClearRecentSearchesResult.FAILED, repo.clear(expectedGeneration = currentGen))
+        assertEquals(listOf("linear"), repo.recentSearches.first())
+
+        // Retry after delete succeeds reports CLEARED.
+        allowDelete = true
+        assertEquals(ClearRecentSearchesResult.CLEARED, repo.clear(expectedGeneration = currentGen))
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+    }
+
+    @Test
+    fun `demo history resets across sign-out and repeated enterDemo without an active collector`() = runTest {
+        val dir = temp.newFolder("demo-reset")
+        val store = RecentSearchesStore(filesDirProvider = { dir }, crypto = testCrypto())
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } returns null
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.DEMO)
+        val repo = RecentSearchesRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            ioDispatcher = UnconfinedTestDispatcher(),
+        )
+
+        repo.record("stripe")
+        assertEquals(listOf("stripe"), repo.recentSearches.first())
+
+        // Re-enter demo while session remains DEMO and no collector is active.
+        sessionRepo.enterDemo()
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+
+        repo.record("github")
+        assertEquals(listOf("github"), repo.recentSearches.first())
+
+        // Exit demo and re-enter without any active collector.
+        sessionRepo.signOut()
+        sessionRepo.enterDemo()
         assertEquals(emptyList<String>(), repo.recentSearches.first())
     }
 }

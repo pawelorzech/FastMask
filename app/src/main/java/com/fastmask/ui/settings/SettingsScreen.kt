@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -162,8 +163,15 @@ fun SettingsScreen(
                             }
                         }
                 }
-                is SettingsEvent.ShowSnackbar ->
-                    launch { snackbarHostState.showSnackbar(resources.getString(event.messageRes)) }
+                is SettingsEvent.ShowSnackbar -> launch {
+                    val result = snackbarHostState.showSnackbar(
+                        message = resources.getString(event.messageRes),
+                        actionLabel = event.actionLabelRes?.let(resources::getString),
+                    )
+                    if (result == SnackbarResult.ActionPerformed && event.retryAction != null) {
+                        viewModel.onAction(event.retryAction)
+                    }
+                }
             }
         }
     }

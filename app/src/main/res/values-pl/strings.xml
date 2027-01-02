@@ -464,4 +464,5 @@
     <string name="settings_clear_search_history">Wyczyść historię wyszukiwania</string>
     <string name="settings_clear_search_history_description">Usuń zapisane ostatnie wyszukiwania aliasów na tym urządzeniu</string>
     <string name="settings_search_history_cleared">Wyczyszczono historię wyszukiwania</string>
+    <string name="settings_search_history_clear_failed">Nie udało się wyczyścić historii wyszukiwania. Spróbuj ponownie.</string>
 </resources>

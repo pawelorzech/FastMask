@@ -423,4 +423,5 @@
     <string name="settings_clear_search_history">Hapus riwayat pencarian</string>
     <string name="settings_clear_search_history_description">Hapus pencarian alias terbaru yang tersimpan di perangkat ini</string>
     <string name="settings_search_history_cleared">Riwayat pencarian dihapus</string>
+    <string name="settings_search_history_clear_failed">Tidak dapat menghapus riwayat pencarian. Coba lagi.</string>
 </resources>

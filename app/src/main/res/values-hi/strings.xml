@@ -436,4 +436,5 @@
     <string name="settings_clear_search_history">खोज इतिहास साफ़ करें</string>
     <string name="settings_clear_search_history_description">इस डिवाइस पर सहेजी गई हाल की उपनाम खोजें हटाएँ</string>
     <string name="settings_search_history_cleared">खोज इतिहास साफ़ किया गया</string>
+    <string name="settings_search_history_clear_failed">खोज इतिहास साफ़ नहीं किया जा सका। फिर से प्रयास करें।</string>
 </resources>

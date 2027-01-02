@@ -436,4 +436,5 @@
     <string name="settings_clear_search_history">Arama geçmişini temizle</string>
     <string name="settings_clear_search_history_description">Bu cihazda kayıtlı son takma ad aramalarını kaldır</string>
     <string name="settings_search_history_cleared">Arama geçmişi temizlendi</string>
+    <string name="settings_search_history_clear_failed">Arama geçmişi temizlenemedi. Tekrar deneyin.</string>
 </resources>

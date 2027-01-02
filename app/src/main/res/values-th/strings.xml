@@ -423,4 +423,5 @@
     <string name="settings_clear_search_history">ล้างประวัติการค้นหา</string>
     <string name="settings_clear_search_history_description">ลบการค้นหานามแฝงล่าสุดที่บันทึกไว้ในอุปกรณ์นี้</string>
     <string name="settings_search_history_cleared">ล้างประวัติการค้นหาแล้ว</string>
+    <string name="settings_search_history_clear_failed">ไม่สามารถล้างประวัติการค้นหาได้ ลองอีกครั้ง</string>
 </resources>

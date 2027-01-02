@@ -268,6 +268,7 @@
     <string name="settings_clear_search_history">Clear search history</string>
     <string name="settings_clear_search_history_description">Remove saved recent alias searches on this device</string>
     <string name="settings_search_history_cleared">Search history cleared</string>
+    <string name="settings_search_history_clear_failed">Couldn\'t clear search history. Try again.</string>
     <string name="settings_export_title">Export masks</string>
     <string name="settings_export_description">Share all masks as a CSV file</string>
     <string name="settings_export_confirm_message">This plain-text file contains every mask address and description. The app you choose can read and keep its own copy. FastMask deletes cached exports older than one hour the next time the app starts or exports.</string>

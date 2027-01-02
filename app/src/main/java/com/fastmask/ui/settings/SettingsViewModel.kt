@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
@@ -18,6 +19,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
@@ -235,7 +237,15 @@ class SettingsViewModel @Inject constructor(
 
     private fun onClearSearchHistory() {
         val generation = sessionRepository.accountGeneration
-        writeSetting { recentSearchesRepository.clear(generation); _events.send(SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared)) }
+        viewModelScope.launch {
+            when (runSuspendCatching { recentSearchesRepository.clear(generation) }.getOrElse { ClearRecentSearchesResult.FAILED }) {
+                ClearRecentSearchesResult.CLEARED -> _events.send(SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared))
+                ClearRecentSearchesResult.STALE -> Unit
+                ClearRecentSearchesResult.FAILED -> _events.send(
+                    SettingsEvent.ShowSnackbar(R.string.settings_search_history_clear_failed, R.string.error_retry, SettingsAction.ClearSearchHistory),
+                )
+            }
+        }
     }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) { if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) } }

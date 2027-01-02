@@ -1,6 +1,7 @@
 package com.fastmask.testutil
 
 import com.fastmask.data.local.RecentSearchesStore
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.RecentSearchesRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,8 +17,12 @@ class FakeRecentSearchesRepository(
     val current: List<String> get() = _recentSearches.value
     var clearCalls: Int = 0
         private set
+    var nextClearResult: ClearRecentSearchesResult = ClearRecentSearchesResult.CLEARED
+    var nextClearFailure: Throwable? = null
+    val recordedGenerations: MutableList<Long?> = mutableListOf()
 
     override suspend fun record(query: String, expectedGeneration: Long?) {
+        recordedGenerations += expectedGeneration
         _recentSearches.update { current -> RecentSearchesStore.addQuery(current, query) }
     }
 
@@ -25,8 +30,13 @@ class FakeRecentSearchesRepository(
         _recentSearches.update { current -> RecentSearchesStore.removeQuery(current, query) }
     }
 
-    override suspend fun clear(expectedGeneration: Long?) {
+    override suspend fun clear(expectedGeneration: Long?): ClearRecentSearchesResult {
         clearCalls++
-        _recentSearches.value = emptyList()
+        nextClearFailure?.let { throw it }
+        val result = nextClearResult
+        if (result == ClearRecentSearchesResult.CLEARED) {
+            _recentSearches.value = emptyList()
+        }
+        return result
     }
 }

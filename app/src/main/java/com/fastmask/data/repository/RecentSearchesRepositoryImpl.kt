@@ -5,6 +5,7 @@ import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -30,38 +32,48 @@ class RecentSearchesRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : RecentSearchesRepository {
 
-    private val demoRecentSearches = MutableStateFlow<List<String>>(emptyList())
+    private data class DemoRecentSearches(
+        val generation: Long,
+        val queries: List<String>,
+    )
+
+    private val demoRecentSearches = MutableStateFlow(
+        DemoRecentSearches(generation = -1L, queries = emptyList()),
+    )
 
     override val recentSearches: Flow<List<String>> = combine(
         sessionRepository.session,
         sessionRepository.accountGenerationFlow,
     ) { session, generation -> session to generation }
-        .flatMapLatest { (session, _) ->
+        .flatMapLatest { (session, generation) ->
             when (session) {
-                Session.ACCOUNT -> {
-                    demoRecentSearches.value = emptyList()
-                    store.recentSearches(::currentOwner).flowOn(ioDispatcher)
+                Session.ACCOUNT -> store.recentSearches(::currentOwner).flowOn(ioDispatcher)
+                Session.DEMO -> demoRecentSearches.map { state ->
+                    if (state.generation == generation) state.queries else emptyList()
                 }
-                Session.DEMO -> demoRecentSearches
-                Session.SIGNED_OUT -> {
-                    demoRecentSearches.value = emptyList()
-                    flowOf(emptyList())
-                }
+                Session.SIGNED_OUT -> flowOf(emptyList())
             }
         }
         .distinctUntilChanged()
 
     override suspend fun record(query: String, expectedGeneration: Long?) {
         val normalized = RecentSearchesStore.normalizeQuery(query) ?: return
-        when (sessionRepository.current()) {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) return
+        val generation = expectedGeneration ?: snapshot.accountGeneration
+        when (snapshot.session) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) return
-                demoRecentSearches.update { current ->
-                    RecentSearchesStore.addQuery(current, normalized)
+                sessionRepository.runIfNotAccount(generation) {
+                    demoRecentSearches.update { current ->
+                        val base = if (current.generation == generation) current.queries else emptyList()
+                        DemoRecentSearches(
+                            generation = generation,
+                            queries = RecentSearchesStore.addQuery(base, normalized),
+                        )
+                    }
                 }
             }
             Session.ACCOUNT -> {
-                val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 sessionRepository.runIfCurrentAccount(generation) {
                     withContext(ioDispatcher) {
                         val owner = currentOwner() ?: return@withContext
@@ -75,15 +87,22 @@ class RecentSearchesRepositoryImpl @Inject constructor(
 
     override suspend fun remove(query: String, expectedGeneration: Long?) {
         val normalized = RecentSearchesStore.normalizeQuery(query) ?: return
-        when (sessionRepository.current()) {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) return
+        val generation = expectedGeneration ?: snapshot.accountGeneration
+        when (snapshot.session) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) return
-                demoRecentSearches.update { current ->
-                    RecentSearchesStore.removeQuery(current, normalized)
+                sessionRepository.runIfNotAccount(generation) {
+                    demoRecentSearches.update { current ->
+                        val base = if (current.generation == generation) current.queries else emptyList()
+                        DemoRecentSearches(
+                            generation = generation,
+                            queries = RecentSearchesStore.removeQuery(base, normalized),
+                        )
+                    }
                 }
             }
             Session.ACCOUNT -> {
-                val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 sessionRepository.runIfCurrentAccount(generation) {
                     withContext(ioDispatcher) {
                         val owner = currentOwner() ?: return@withContext
@@ -95,21 +114,33 @@ class RecentSearchesRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun clear(expectedGeneration: Long?) {
-        when (sessionRepository.current()) {
+    override suspend fun clear(expectedGeneration: Long?): ClearRecentSearchesResult {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return ClearRecentSearchesResult.STALE
+        }
+        val generation = expectedGeneration ?: snapshot.accountGeneration
+        return when (snapshot.session) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) return
-                demoRecentSearches.value = emptyList()
+                val cleared = sessionRepository.runIfNotAccount(generation) {
+                    demoRecentSearches.value = DemoRecentSearches(generation = generation, queries = emptyList())
+                    true
+                }
+                if (cleared == true) ClearRecentSearchesResult.CLEARED else ClearRecentSearchesResult.STALE
             }
             Session.ACCOUNT -> {
-                val generation = expectedGeneration ?: sessionRepository.accountGeneration
-                sessionRepository.runIfCurrentAccount(generation) {
+                val cleared = sessionRepository.withCurrentAccount(generation) {
                     withContext(ioDispatcher) {
                         store.clear()
                     }
                 }
+                when (cleared) {
+                    true -> ClearRecentSearchesResult.CLEARED
+                    false -> ClearRecentSearchesResult.FAILED
+                    null -> ClearRecentSearchesResult.STALE
+                }
             }
-            Session.SIGNED_OUT -> Unit
+            Session.SIGNED_OUT -> ClearRecentSearchesResult.STALE
         }
     }
 

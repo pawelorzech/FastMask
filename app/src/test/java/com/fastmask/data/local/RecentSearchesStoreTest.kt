@@ -131,8 +131,46 @@ class RecentSearchesStoreTest {
         store.remove("owner-1", "amazon")
         assertEquals(listOf("GitHub"), store.read("owner-1"))
 
-        store.clear()
+        assertTrue(store.clear())
         assertEquals(emptyList<String>(), store.read("owner-1"))
         assertFalse(File(dir, RecentSearchesStore.FILE_NAME).exists())
+    }
+
+    @Test
+    fun `clear returns false and retains entries when deletion fails or throws`() {
+        val dir = temp.newFolder("clear-fail")
+        var allowDelete = false
+        var throwOnDelete = false
+        val store = RecentSearchesStore(
+            filesDirProvider = { dir },
+            crypto = testCrypto(),
+            deleteFile = { file ->
+                if (throwOnDelete) throw SecurityException("denied")
+                if (allowDelete) file.delete() else false
+            },
+        )
+        store.record("owner-1", "amazon.com")
+
+        // deleteFile returns false -> clear returns false and preserves data.
+        assertFalse(store.clear())
+        assertTrue(File(dir, RecentSearchesStore.FILE_NAME).exists())
+        assertEquals(listOf("amazon.com"), store.read("owner-1"))
+
+        // deleteFile throws -> clear returns false and preserves data.
+        throwOnDelete = true
+        assertFalse(store.clear())
+        assertEquals(listOf("amazon.com"), store.read("owner-1"))
+
+        // Removing the last entry while delete fails also retains persisted data.
+        throwOnDelete = false
+        store.remove("owner-1", "amazon.com")
+        assertTrue(File(dir, RecentSearchesStore.FILE_NAME).exists())
+        assertEquals(listOf("amazon.com"), store.read("owner-1"))
+
+        // Once deletion succeeds, clear returns true and wipes the file.
+        allowDelete = true
+        assertTrue(store.clear())
+        assertFalse(File(dir, RecentSearchesStore.FILE_NAME).exists())
+        assertEquals(emptyList<String>(), store.read("owner-1"))
     }
 }
