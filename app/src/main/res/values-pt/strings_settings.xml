@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Escuro</string>
     <string name="settings_confirm_disable">Confirmar antes de desativar</string>
     <string name="settings_confirm_disable_description">Perguntar antes de desativar uma máscara nos detalhes</string>
+    <string name="settings_row_metadata">Detalhes da linha</string>
+    <string name="settings_row_metadata_all">Todos os detalhes</string>
+    <string name="settings_row_metadata_address_only">Apenas endereço</string>
+    <string name="settings_row_metadata_domain">Domínio</string>
+    <string name="settings_row_metadata_status">Status</string>
+    <string name="settings_row_metadata_time">Hora</string>
+    <string name="settings_row_metadata_note">Nota</string>
+    <string name="settings_row_metadata_hint">Desmarque tudo para exibir apenas o endereço.</string>
+    <string name="settings_row_metadata_preview_time">há 2 h</string>
+    <string name="settings_row_metadata_preview_note">Compras</string>
 </resources>

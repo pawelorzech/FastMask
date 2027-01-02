@@ -18,6 +18,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
@@ -27,6 +28,7 @@ import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchUndoSnapshot
@@ -45,6 +47,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -60,9 +63,31 @@ class MaskedEmailListViewModel @Inject constructor(
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val swipeActionSetting: SwipeActionSetting,
+    private val rowMetadataSetting: RowMetadataSetting,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
+
+    internal constructor(
+        maskedEmailRepository: MaskedEmailRepository,
+        sessionRepository: SessionRepository,
+        maskSortSetting: MaskSortSetting,
+        pinnedMasksRepository: PinnedMasksRepository,
+        watchedMasksRepository: WatchedMasksRepository,
+        swipeActionSetting: SwipeActionSetting,
+        savedStateHandle: SavedStateHandle,
+        defaultDispatcher: CoroutineDispatcher,
+    ) : this(
+        maskedEmailRepository = maskedEmailRepository,
+        sessionRepository = sessionRepository,
+        maskSortSetting = maskSortSetting,
+        pinnedMasksRepository = pinnedMasksRepository,
+        watchedMasksRepository = watchedMasksRepository,
+        swipeActionSetting = swipeActionSetting,
+        rowMetadataSetting = DefaultRowMetadataSetting,
+        savedStateHandle = savedStateHandle,
+        defaultDispatcher = defaultDispatcher,
+    )
 
     private data class AccountStampedListEvent(
         val event: MaskedEmailListEvent,
@@ -268,6 +293,11 @@ class MaskedEmailListViewModel @Inject constructor(
         viewModelScope.launch {
             swipeActionSetting.swipeEndToStart.collect { action ->
                 _uiState.update { if (it.swipeEndToStart == action) it else it.copy(swipeEndToStart = action) }
+            }
+        }
+        viewModelScope.launch {
+            rowMetadataSetting.visibleRowMetadata.collect { fields ->
+                _uiState.update { if (it.visibleRowMetadata == fields) it else it.copy(visibleRowMetadata = fields) }
             }
         }
     }
@@ -809,6 +839,11 @@ class MaskedEmailListViewModel @Inject constructor(
     fun onSortDirectionChange(direction: SortDirection) = derivationPipeline.onSortDirectionChange(direction)
 
     companion object {
+        private object DefaultRowMetadataSetting : RowMetadataSetting {
+            override val visibleRowMetadata: Flow<Set<RowMetadataField>> = flowOf(RowMetadataField.DEFAULT)
+            override suspend fun setVisibleRowMetadata(fields: Set<RowMetadataField>) = Unit
+        }
+
         internal const val MAX_SEARCH_QUERY_LENGTH = 256
         internal const val STALE_AFTER_MS = 30_000L
         internal const val SEARCH_DEBOUNCE_MS = 150L
@@ -833,6 +868,7 @@ data class MaskedEmailListUiState(
     val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+    val visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     val appliedSearchQuery: String = "",
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds, watchedIds)
         .sortedWith(sort.comparator()),

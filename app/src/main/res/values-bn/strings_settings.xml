@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">অন্ধকার</string>
     <string name="settings_confirm_disable">বন্ধ করার আগে নিশ্চিত করুন</string>
     <string name="settings_confirm_disable_description">বিস্তারিত থেকে মাস্ক নিষ্ক্রিয় করার আগে জিজ্ঞাসা করুন</string>
+    <string name="settings_row_metadata">সারির বিবরণ</string>
+    <string name="settings_row_metadata_all">সব বিবরণ</string>
+    <string name="settings_row_metadata_address_only">শুধু ঠিকানা</string>
+    <string name="settings_row_metadata_domain">ডোমেইন</string>
+    <string name="settings_row_metadata_status">অবস্থা</string>
+    <string name="settings_row_metadata_time">সময়</string>
+    <string name="settings_row_metadata_note">নোট</string>
+    <string name="settings_row_metadata_hint">শুধু ঠিকানার সারির জন্য সব টিক তুলে দিন।</string>
+    <string name="settings_row_metadata_preview_time">২ ঘণ্টা আগে</string>
+    <string name="settings_row_metadata_preview_note">কেনাকাটা</string>
 </resources>

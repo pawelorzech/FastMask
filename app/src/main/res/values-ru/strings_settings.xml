@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Тёмная</string>
     <string name="settings_confirm_disable">Подтверждать перед отключением</string>
     <string name="settings_confirm_disable_description">Спрашивать перед отключением маски в её деталях</string>
+    <string name="settings_row_metadata">Детали строки</string>
+    <string name="settings_row_metadata_all">Все детали</string>
+    <string name="settings_row_metadata_address_only">Только адрес</string>
+    <string name="settings_row_metadata_domain">Домен</string>
+    <string name="settings_row_metadata_status">Статус</string>
+    <string name="settings_row_metadata_time">Время</string>
+    <string name="settings_row_metadata_note">Заметка</string>
+    <string name="settings_row_metadata_hint">Снимите все флажки, чтобы показывать только адрес.</string>
+    <string name="settings_row_metadata_preview_time">2 ч назад</string>
+    <string name="settings_row_metadata_preview_note">Покупки</string>
 </resources>

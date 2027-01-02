@@ -61,6 +61,7 @@ class SettingsAppLockTimeoutUiTest {
         sessionRepository = FakeSessionRepository(),
         accentSetting = FakeAccentSetting(),
         themeModeSetting = FakeThemeModeSetting(),
+        rowMetadataSetting = com.fastmask.testutil.FakeRowMetadataSetting(),
         appLockSetting = appLockSetting,
         proRepository = FakeProRepository(proStatus),
         maskedEmailRepository = FakeMaskedEmailRepository(),

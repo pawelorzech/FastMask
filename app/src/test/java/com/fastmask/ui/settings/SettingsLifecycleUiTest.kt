@@ -67,6 +67,7 @@ class SettingsLifecycleUiTest {
             sessionRepository = FakeSessionRepository(),
             accentSetting = accentSetting,
             themeModeSetting = FakeThemeModeSetting(),
+            rowMetadataSetting = com.fastmask.testutil.FakeRowMetadataSetting(),
             appLockSetting = appLockSetting,
             proRepository = FakeProRepository(),
             maskedEmailRepository = FakeMaskedEmailRepository(),

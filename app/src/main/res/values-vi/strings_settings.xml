@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Tối</string>
     <string name="settings_confirm_disable">Xác nhận trước khi tắt</string>
     <string name="settings_confirm_disable_description">Hỏi trước khi tắt mặt nạ từ trang chi tiết</string>
+    <string name="settings_row_metadata">Chi tiết hàng</string>
+    <string name="settings_row_metadata_all">Tất cả chi tiết</string>
+    <string name="settings_row_metadata_address_only">Chỉ địa chỉ</string>
+    <string name="settings_row_metadata_domain">Tên miền</string>
+    <string name="settings_row_metadata_status">Trạng thái</string>
+    <string name="settings_row_metadata_time">Thời gian</string>
+    <string name="settings_row_metadata_note">Ghi chú</string>
+    <string name="settings_row_metadata_hint">Bỏ chọn tất cả để chỉ hiển thị địa chỉ.</string>
+    <string name="settings_row_metadata_preview_time">2 giờ trước</string>
+    <string name="settings_row_metadata_preview_note">Mua sắm</string>
 </resources>

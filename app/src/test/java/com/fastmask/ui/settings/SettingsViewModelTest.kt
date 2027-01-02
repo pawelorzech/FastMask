@@ -84,6 +84,7 @@ class SettingsViewModelTest {
             sessionRepository = sessionRepository,
             accentSetting = accentSetting,
             themeModeSetting = themeModeSetting,
+            rowMetadataSetting = com.fastmask.testutil.FakeRowMetadataSetting(),
             appLockSetting = appLockSetting,
             proRepository = proRepository,
             maskedEmailRepository = maskRepository,

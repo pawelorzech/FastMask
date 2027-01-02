@@ -6,6 +6,7 @@ import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.ThemeMode
@@ -50,6 +51,7 @@ data class SettingsUiState(
     val isPro: Boolean = false,
     val accent: Accent = Accent.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
+    val visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     val appLockEnabled: Boolean? = null,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val defaultPrefix: String = "",
@@ -85,6 +87,7 @@ sealed interface SettingsAction {
     data object OpenPro : SettingsAction
     data class SelectAccent(val accent: Accent) : SettingsAction
     data class SelectThemeMode(val mode: ThemeMode) : SettingsAction
+    data class SetVisibleRowMetadata(val fields: Set<RowMetadataField>) : SettingsAction
     data object UnlockColors : SettingsAction
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
     data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction

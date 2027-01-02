@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Koyu</string>
     <string name="settings_confirm_disable">Kapatmadan önce onayla</string>
     <string name="settings_confirm_disable_description">Ayrıntılardan bir maskeyi devre dışı bırakmadan önce sor</string>
+    <string name="settings_row_metadata">Satır ayrıntıları</string>
+    <string name="settings_row_metadata_all">Tüm ayrıntılar</string>
+    <string name="settings_row_metadata_address_only">Yalnızca adres</string>
+    <string name="settings_row_metadata_domain">Alan adı</string>
+    <string name="settings_row_metadata_status">Durum</string>
+    <string name="settings_row_metadata_time">Zaman</string>
+    <string name="settings_row_metadata_note">Not</string>
+    <string name="settings_row_metadata_hint">Yalnızca adres göstermek için tümünün işaretini kaldırın.</string>
+    <string name="settings_row_metadata_preview_time">2 sa önce</string>
+    <string name="settings_row_metadata_preview_note">Alışveriş</string>
 </resources>

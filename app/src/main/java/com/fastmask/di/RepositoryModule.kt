@@ -22,6 +22,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.QuickMaskNotificationCleaner
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -82,6 +83,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindDefaultPrefixSetting(impl: SettingsDataStore): DefaultPrefixSetting
+
+    @Binds
+    abstract fun bindRowMetadataSetting(impl: SettingsDataStore): RowMetadataSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting
