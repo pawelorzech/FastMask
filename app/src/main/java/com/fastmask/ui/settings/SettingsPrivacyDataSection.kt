@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Timer
@@ -109,6 +110,16 @@ internal fun SettingsPrivacyDataSection(
                 leading = { Icon(Icons.Outlined.BugReport, contentDescription = null) },
                 checked = crashReportingEnabled,
                 onCheckedChange = { onAction(SettingsAction.ToggleCrashReporting(it)) },
+            )
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_clear_search_history),
+                supporting = stringResource(R.string.settings_clear_search_history_description),
+                leading = { Icon(Icons.Outlined.History, contentDescription = null) },
+                onClick = { onAction(SettingsAction.ClearSearchHistory) },
             )
         }
     }

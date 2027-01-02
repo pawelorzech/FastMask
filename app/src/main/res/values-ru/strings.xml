@@ -456,4 +456,11 @@
     <string name="email_detail_disable_dialog_title">Отключить маску?</string>
     <string name="email_detail_disable_dialog_message">Письма на этот адрес перестанут приходить, пока вы не включите её снова.</string>
     <string name="email_detail_disable_confirm">Отключить</string>
+    <string name="email_list_recent_searches">Недавние поиски</string>
+    <string name="email_list_clear_recent_searches">Очистить</string>
+    <string name="email_list_remove_recent_search">Удалить %1$s из недавних поисков</string>
+    <string name="settings_clear_search_history">Очистить историю поиска</string>
+    <string name="settings_clear_search_history_description">Удалить сохранённые недавние поиски псевдонимов на этом устройстве</string>
+    <string name="settings_search_history_cleared">История поиска очищена</string>
+    <string name="settings_search_history_clear_failed">Не удалось очистить историю поиска. Попробуйте ещё раз.</string>
 </resources>

@@ -15,6 +15,7 @@ import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LegacyCacheReader
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
@@ -1495,5 +1496,67 @@ class SessionRepositoryImplTest {
         repository.signOut()
         verify(exactly = 4) { quickMaskNotificationCleaner.cancelAll() }
         assertTrue(repository.accountGenerationFlow.value > genDemo)
+    }
+
+    @Test
+    fun `recent searches are preserved on same-account token rotation and wiped on account switch, demo entry, and sign-out`() = runTest {
+        coEvery { jmapApi.getSession("token-a-1") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-a-2") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-b-1") } returns Result.success(jmapSession("acc-b"))
+
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        val recentDir = temp.newFolder("recent-searches")
+        val recentStore = RecentSearchesStore(
+            filesDirProvider = { recentDir },
+            crypto = AesGcmEnvelopeCipher(keyProvider = { key }),
+        )
+        val repository = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = store,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            pinnedMasksStore = pinnedMasksStore,
+            watchedMasksStore = watchedMasksStore,
+            watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+            watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+            widgetSetting = widgetSetting,
+            ioDispatcher = UnconfinedTestDispatcher(),
+            quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+            recentSearchesStore = recentStore,
+        )
+        val recentRepo = com.fastmask.data.repository.RecentSearchesRepositoryImpl(
+            store = recentStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = repository,
+            ioDispatcher = UnconfinedTestDispatcher(),
+        )
+
+        // Sign in to Account A and record a query.
+        assertTrue(repository.signIn("token-a-1").isSuccess)
+        recentRepo.record("amazon.com")
+        assertEquals(listOf("amazon.com"), recentRepo.recentSearches.first())
+
+        // Same-account token rotation preserves recent searches.
+        assertTrue(repository.signIn("token-a-2").isSuccess)
+        assertEquals(listOf("amazon.com"), recentRepo.recentSearches.first())
+
+        // Switching to Account B wipes Account A's recent searches.
+        assertTrue(repository.signIn("token-b-1").isSuccess)
+        assertEquals(emptyList<String>(), recentRepo.recentSearches.first())
+
+        // Record for Account B, then entering demo mode wipes disk store.
+        recentRepo.record("stripe")
+        assertEquals(listOf("stripe"), recentRepo.recentSearches.first())
+        repository.enterDemo()
+        assertEquals(emptyList<String>(), recentRepo.recentSearches.first())
+
+        // Sign back in to Account B, record again, then sign out wipes history.
+        assertTrue(repository.signIn("token-b-1").isSuccess)
+        recentRepo.record("github")
+        assertEquals(listOf("github"), recentRepo.recentSearches.first())
+        repository.signOut()
+        assertEquals(emptyList<String>(), recentRepo.recentSearches.first())
     }
 }

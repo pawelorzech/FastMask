@@ -433,4 +433,11 @@
     <string name="email_detail_disable_dialog_title">Desativar máscara?</string>
     <string name="email_detail_disable_dialog_message">Os e-mails enviados para este endereço serão interrompidos até que você a reative.</string>
     <string name="email_detail_disable_confirm">Desativar</string>
+    <string name="email_list_recent_searches">Pesquisas recentes</string>
+    <string name="email_list_clear_recent_searches">Limpar</string>
+    <string name="email_list_remove_recent_search">Remover %1$s das pesquisas recentes</string>
+    <string name="settings_clear_search_history">Limpar histórico de pesquisa</string>
+    <string name="settings_clear_search_history_description">Remover pesquisas recentes de aliases salvas neste dispositivo</string>
+    <string name="settings_search_history_cleared">Histórico de pesquisa limpo</string>
+    <string name="settings_search_history_clear_failed">Não foi possível limpar o histórico de pesquisa. Tente novamente.</string>
 </resources>

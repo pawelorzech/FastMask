@@ -34,6 +34,9 @@
     <string name="email_list_title">Masked</string>
     <string name="email_list_search_placeholder">Search masks, domains, notes…</string>
     <string name="email_list_clear_search">Clear search</string>
+    <string name="email_list_recent_searches">Recent searches</string>
+    <string name="email_list_clear_recent_searches">Clear</string>
+    <string name="email_list_remove_recent_search">Remove %1$s from recent searches</string>
     <string name="email_list_create_fab">New mask</string>
     <string name="email_list_create_description">Create new masked address</string>
     <string name="email_list_empty">Nothing here yet.</string>
@@ -262,6 +265,10 @@
     <string name="app_lock_timeout_1h">1 hour</string>
     <string name="settings_crash_reporting">Crash reports</string>
     <string name="settings_crash_reporting_description">Send crash reports to Google Firebase and the developer\'s own error tracker so bugs get fixed. Never includes your masks, e-mail or login. Turn off any time.</string>
+    <string name="settings_clear_search_history">Clear search history</string>
+    <string name="settings_clear_search_history_description">Remove saved recent alias searches on this device</string>
+    <string name="settings_search_history_cleared">Search history cleared</string>
+    <string name="settings_search_history_clear_failed">Couldn\'t clear search history. Try again.</string>
     <string name="settings_export_title">Export masks</string>
     <string name="settings_export_description">Share all masks as a CSV file</string>
     <string name="settings_export_confirm_message">This plain-text file contains every mask address and description. The app you choose can read and keep its own copy. FastMask deletes cached exports older than one hour the next time the app starts or exports.</string>

@@ -430,4 +430,11 @@
     <string name="email_detail_disable_dialog_title">মাস্ক বন্ধ করবেন?</string>
     <string name="email_detail_disable_dialog_message">আপনি আবার চালু না করা পর্যন্ত এই ঠিকানায় মেইল আসা বন্ধ থাকবে।</string>
     <string name="email_detail_disable_confirm">বন্ধ করুন</string>
+    <string name="email_list_recent_searches">সাম্প্রতিক অনুসন্ধান</string>
+    <string name="email_list_clear_recent_searches">মুছুন</string>
+    <string name="email_list_remove_recent_search">সাম্প্রতিক অনুসন্ধান থেকে %1$s সরান</string>
+    <string name="settings_clear_search_history">অনুসন্ধান ইতিহাস মুছুন</string>
+    <string name="settings_clear_search_history_description">এই ডিভাইসে সংরক্ষিত সাম্প্রতিক অ্যালিয়াস অনুসন্ধানগুলি সরান</string>
+    <string name="settings_search_history_cleared">অনুসন্ধান ইতিহাস মুছে ফেলা হয়েছে</string>
+    <string name="settings_search_history_clear_failed">খোঁজার ইতিহাস মুছে ফেলা যায়নি। আবার চেষ্টা করুন।</string>
 </resources>

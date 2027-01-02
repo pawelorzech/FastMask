@@ -430,4 +430,11 @@
     <string name="email_detail_disable_dialog_title">Maske kapatılsın mı?</string>
     <string name="email_detail_disable_dialog_message">Siz tekrar açana kadar bu adrese gönderilen postalar durdurulur.</string>
     <string name="email_detail_disable_confirm">Kapat</string>
+    <string name="email_list_recent_searches">Son aramalar</string>
+    <string name="email_list_clear_recent_searches">Temizle</string>
+    <string name="email_list_remove_recent_search">%1$s öğesini son aramalardan kaldır</string>
+    <string name="settings_clear_search_history">Arama geçmişini temizle</string>
+    <string name="settings_clear_search_history_description">Bu cihazda kayıtlı son takma ad aramalarını kaldır</string>
+    <string name="settings_search_history_cleared">Arama geçmişi temizlendi</string>
+    <string name="settings_search_history_clear_failed">Arama geçmişi temizlenemedi. Tekrar deneyin.</string>
 </resources>

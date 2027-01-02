@@ -7,6 +7,7 @@ import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.ThemeMode
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
@@ -22,6 +23,7 @@ import com.fastmask.testutil.FakeMonetizationAnalytics
 import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
+import com.fastmask.testutil.FakeRecentSearchesRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeThemeModeSetting
@@ -72,6 +74,7 @@ class SettingsViewModelTest {
     private val widgetSetting = FakeWidgetSetting()
     private val confirmDisableSetting = FakeConfirmDisableSetting()
     private val defaultPrefixSetting = FakeDefaultPrefixSetting()
+    private val recentSearchesRepository = FakeRecentSearchesRepository()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -100,6 +103,7 @@ class SettingsViewModelTest {
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
+            recentSearchesRepository = recentSearchesRepository,
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {
@@ -949,5 +953,94 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
         assertEquals(false, vm.uiState.value.confirmBeforeDisable)
+    }
+
+    @Test
+    fun `clearing search history clears repository and emits confirmation snackbar`() = runTest {
+        recentSearchesRepository.record("amazon.com")
+        val vm = viewModel()
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), recentSearchesRepository.current)
+        assertEquals(1, recentSearchesRepository.clearCalls)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared),
+            vm.events.first(),
+        )
+    }
+
+    @Test
+    fun `stale no-op search history clear does not emit cleared snackbar`() = runTest {
+        recentSearchesRepository.record("amazon.com")
+        recentSearchesRepository.nextClearResult = ClearRecentSearchesResult.STALE
+        val vm = viewModel()
+        val emitted = mutableListOf<SettingsEvent>()
+        val collectJob = launch { vm.events.collect(emitted::add) }
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(1, recentSearchesRepository.clearCalls)
+        assertEquals(listOf("amazon.com"), recentSearchesRepository.current)
+        assertEquals(emptyList<SettingsEvent>(), emitted)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `failed search history clear emits retryable error snackbar instead of cleared confirmation`() = runTest {
+        recentSearchesRepository.record("amazon.com")
+        recentSearchesRepository.nextClearResult = ClearRecentSearchesResult.FAILED
+        val vm = viewModel()
+        val emitted = mutableListOf<SettingsEvent>()
+        val collectJob = launch { vm.events.collect(emitted::add) }
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(listOf("amazon.com"), recentSearchesRepository.current)
+        assertEquals(
+            listOf(
+                SettingsEvent.ShowSnackbar(
+                    messageRes = R.string.settings_search_history_clear_failed,
+                    actionLabelRes = R.string.error_retry,
+                    retryAction = SettingsAction.ClearSearchHistory,
+                ),
+            ),
+            emitted,
+        )
+
+        // Retrying after the failure clears emits the cleared confirmation snackbar.
+        recentSearchesRepository.nextClearResult = ClearRecentSearchesResult.CLEARED
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), recentSearchesRepository.current)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared),
+            emitted.last(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `throwing search history clear emits retryable error snackbar`() = runTest {
+        recentSearchesRepository.record("amazon.com")
+        recentSearchesRepository.nextClearFailure = IllegalStateException("disk error")
+        val vm = viewModel()
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(listOf("amazon.com"), recentSearchesRepository.current)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(
+                messageRes = R.string.settings_search_history_clear_failed,
+                actionLabelRes = R.string.error_retry,
+                retryAction = SettingsAction.ClearSearchHistory,
+            ),
+            vm.events.first(),
+        )
     }
 }

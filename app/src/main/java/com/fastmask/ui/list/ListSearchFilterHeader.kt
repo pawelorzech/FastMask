@@ -1,25 +1,47 @@
 package com.fastmask.ui.list
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
@@ -27,8 +49,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +64,7 @@ import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.InlineErrorBanner
+import com.fastmask.ui.theme.LocalReducedMotion
 import com.fastmask.ui.util.RelativeTime
 import kotlinx.coroutines.flow.StateFlow
 
@@ -134,15 +162,27 @@ internal fun ListSearchFilterHeader(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
+            var searchFocused by remember { mutableStateOf(false) }
             SearchFieldSection(
                 searchQueryFlow = searchQueryFlow,
                 onQueryChange = queryActions.onSearchQueryChange,
+                onSearchSubmit = queryActions.onSearchSubmit,
+                onFocusChange = { searchFocused = it },
                 focusRequester = searchFocusRequester,
                 modifier = Modifier
                     .padding(horizontal = ListGutter)
                     .onGloballyPositioned { coords ->
                         coords.boundsOnScreen()?.let { chromeActions.onTutorialBounds(TutorialTarget.SEARCH, it) }
                     },
+            )
+
+            RecentSearchesSection(
+                searchQueryFlow = searchQueryFlow,
+                searchFocused = searchFocused,
+                recentSearches = uiState.recentSearches,
+                onSelect = queryActions.onSelectRecentSearch,
+                onRemove = queryActions.onRemoveRecentSearch,
+                onClear = queryActions.onClearRecentSearches,
             )
 
             FilterGroup(
@@ -181,6 +221,8 @@ internal fun ListSearchFilterHeader(
 private fun SearchFieldSection(
     searchQueryFlow: StateFlow<String>,
     onQueryChange: (String) -> Unit,
+    onSearchSubmit: () -> Unit,
+    onFocusChange: (Boolean) -> Unit,
     focusRequester: FocusRequester?,
     modifier: Modifier = Modifier,
 ) {
@@ -188,9 +230,154 @@ private fun SearchFieldSection(
     SearchField(
         query = searchQuery,
         onQueryChange = onQueryChange,
+        onSearchSubmit = onSearchSubmit,
+        onFocusChange = onFocusChange,
         focusRequester = focusRequester,
         modifier = modifier,
     )
+}
+
+@Composable
+private fun RecentSearchesSection(
+    searchQueryFlow: StateFlow<String>,
+    searchFocused: Boolean,
+    recentSearches: List<String>,
+    onSelect: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+    val reducedMotion = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val expandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val enterEffects = motion.defaultEffectsSpec<Float>()
+    val exitEffects = motion.fastEffectsSpec<Float>()
+
+    var lastRecentSearches by remember { mutableStateOf(recentSearches) }
+    if (recentSearches.isNotEmpty()) lastRecentSearches = recentSearches
+
+    AnimatedVisibility(
+        visible = searchFocused && searchQuery.isBlank() && recentSearches.isNotEmpty(),
+        enter = if (reducedMotion) {
+            EnterTransition.None
+        } else {
+            expandVertically(expandSpatial) + fadeIn(enterEffects)
+        },
+        exit = if (reducedMotion) {
+            ExitTransition.None
+        } else {
+            shrinkVertically(shrinkSpatial) + fadeOut(exitEffects)
+        },
+        label = "recentSearchesVisibility",
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("recent_searches_shelf"),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ListGutter),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.email_list_recent_searches),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onClear,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                    modifier = Modifier.heightIn(min = 32.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.email_list_clear_recent_searches),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = ListGutter),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(items = lastRecentSearches, key = { it }) { query ->
+                    RecentSearchChip(
+                        query = query,
+                        onSelect = { onSelect(query) },
+                        onRemove = { onRemove(query) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentSearchChip(
+    query: String,
+    onSelect: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val removeLabel = stringResource(R.string.email_list_remove_recent_search, query)
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(end = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onSelect)
+                    .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.History,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = query,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 200.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = removeLabel,
+                        onClick = onRemove,
+                    )
+                    .semantics { contentDescription = removeLabel },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 @Composable

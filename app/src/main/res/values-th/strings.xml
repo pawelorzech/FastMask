@@ -417,4 +417,11 @@
     <string name="email_detail_disable_dialog_title">ปิดมาสก์หรือไม่?</string>
     <string name="email_detail_disable_dialog_message">อีเมลที่ส่งมายังที่อยู่นี้จะหยุดลงจนกว่าคุณจะเปิดใช้งานอีกครั้ง</string>
     <string name="email_detail_disable_confirm">ปิด</string>
+    <string name="email_list_recent_searches">การค้นหาล่าสุด</string>
+    <string name="email_list_clear_recent_searches">ล้าง</string>
+    <string name="email_list_remove_recent_search">ลบ %1$s ออกจากการค้นหาล่าสุด</string>
+    <string name="settings_clear_search_history">ล้างประวัติการค้นหา</string>
+    <string name="settings_clear_search_history_description">ลบการค้นหานามแฝงล่าสุดที่บันทึกไว้ในอุปกรณ์นี้</string>
+    <string name="settings_search_history_cleared">ล้างประวัติการค้นหาแล้ว</string>
+    <string name="settings_search_history_clear_failed">ไม่สามารถล้างประวัติการค้นหาได้ ลองอีกครั้ง</string>
 </resources>
