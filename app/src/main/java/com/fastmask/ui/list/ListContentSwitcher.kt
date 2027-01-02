@@ -1,18 +1,9 @@
 package com.fastmask.ui.list
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,10 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.ui.components.ErrorState
+import com.fastmask.ui.components.expressive.instantContentTransform
+import com.fastmask.ui.components.expressive.rememberExpressiveTransitionMotion
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
@@ -38,12 +30,7 @@ internal fun ListContentSwitcher(
     chromeActions: ListChromeActions,
     demoBanner: @Composable () -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val enterEffects = motion.defaultEffectsSpec<Float>()
-    val exitEffects = motion.fastEffectsSpec<Float>()
-    val stateEnterOffset = motion.defaultSpatialSpec<IntOffset>()
-    val stateEnterScale = motion.defaultSpatialSpec<Float>()
-    val stateExitScale = motion.fastSpatialSpec<Float>()
+    val transitionMotion = rememberExpressiveTransitionMotion()
 
     val allMatchesCount = uiState.filterCounts[EmailFilter.ALL] ?: 0
     val listMode = uiState.contentMode()
@@ -56,12 +43,9 @@ internal fun ListContentSwitcher(
             // A query reaching zero hits, or leaving zero, is a keystroke: no screen-level
             // transition between the list and "no matches". Loading, error and empty keep theirs.
             if (initialState in TypingModes && targetState in TypingModes) {
-                EnterTransition.None togetherWith ExitTransition.None
+                instantContentTransform()
             } else {
-                (fadeIn(enterEffects) +
-                    slideInVertically(stateEnterOffset) { it / 16 } +
-                    scaleIn(stateEnterScale, initialScale = 0.96f)) togetherWith
-                    (fadeOut(exitEffects) + scaleOut(stateExitScale, targetScale = 0.96f))
+                transitionMotion.screenSwapTransform()
             }
         },
         label = "listState",
