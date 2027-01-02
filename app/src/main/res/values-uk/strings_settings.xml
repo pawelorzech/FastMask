@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Темна</string>
     <string name="settings_confirm_disable">Підтверджувати перед вимкненням</string>
     <string name="settings_confirm_disable_description">Запитувати перед вимкненням маски в її деталях</string>
+    <string name="settings_row_metadata">Деталі рядка</string>
+    <string name="settings_row_metadata_all">Усі деталі</string>
+    <string name="settings_row_metadata_address_only">Лише адреса</string>
+    <string name="settings_row_metadata_domain">Домен</string>
+    <string name="settings_row_metadata_state">Статус</string>
+    <string name="settings_row_metadata_time">Час</string>
+    <string name="settings_row_metadata_note">Нотатка</string>
+    <string name="settings_row_metadata_hint">Зніміть усі позначки, щоб показувати лише адресу.</string>
+    <string name="settings_row_metadata_preview_time">2 год тому</string>
+    <string name="settings_row_metadata_preview_note">Покупки</string>
 </resources>

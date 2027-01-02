@@ -15,6 +15,7 @@ import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.ThemeMode
@@ -34,6 +35,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -787,5 +789,21 @@ class FakeDefaultPrefixSetting(
         val sanitized = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
         writes += sanitized
         state.value = sanitized
+    }
+}
+
+class FakeRowMetadataSetting(
+    initial: Set<RowMetadataField> = RowMetadataField.DEFAULT,
+    var writeFailure: Throwable? = null,
+) : RowMetadataSetting {
+    val state = MutableStateFlow(initial)
+    override val visibleRowMetadata: Flow<Set<RowMetadataField>> = state
+
+    val setCalls = mutableListOf<Set<RowMetadataField>>()
+
+    override suspend fun setVisibleRowMetadata(fields: Set<RowMetadataField>) {
+        writeFailure?.let { throw it }
+        setCalls += fields
+        state.value = fields
     }
 }

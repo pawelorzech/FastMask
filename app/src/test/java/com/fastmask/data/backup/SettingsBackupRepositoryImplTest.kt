@@ -19,6 +19,7 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
@@ -183,6 +184,7 @@ class SettingsBackupRepositoryImplTest {
             source.settingsDataStore.setShowAddresses(true)
             source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
             source.settingsDataStore.setDefaultPrefix("mysite_")
+            source.settingsDataStore.setVisibleRowMetadata(setOf(RowMetadataField.DOMAIN, RowMetadataField.TIME))
             source.languageSetting.set(Language.POLISH)
             source.pinnedStore.setPinned(ownerHash, setOf("mask-1", "mask-2"), pinned = true)
             source.watchedStore.replaceWatched(ownerHash, mapOf("mask-2" to 1000L, "mask-3" to 2000L))
@@ -219,6 +221,10 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(true, target.settingsDataStore.showAddresses.first())
             assertEquals(WatchInterval.ONE_HOUR, target.settingsDataStore.currentCheckInterval())
             assertEquals("mysite_", target.settingsDataStore.currentDefaultPrefix())
+            assertEquals(
+                setOf(RowMetadataField.DOMAIN, RowMetadataField.TIME),
+                target.settingsDataStore.visibleRowMetadata.first(),
+            )
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(setOf("mask-1", "mask-2"), target.pinnedStore.readPinnedIds(ownerHash))
             assertEquals(
@@ -826,6 +832,7 @@ class SettingsBackupRepositoryImplTest {
             target.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
             target.settingsDataStore.setConfirmBeforeDisable(true)
             target.settingsDataStore.setDefaultPrefix("keep_me_")
+            target.settingsDataStore.setVisibleRowMetadata(setOf(RowMetadataField.DOMAIN))
 
             val decryptResult = target.repo.decryptBackup(encrypted, "legacy-passphrase".toCharArray())
             assertTrue(decryptResult is BackupDecryptResult.Success)
@@ -836,6 +843,7 @@ class SettingsBackupRepositoryImplTest {
             assertNull(backup.preferences.rowTapAction)
             assertNull(backup.preferences.confirmBeforeDisable)
             assertNull(backup.preferences.defaultPrefix)
+            assertNull(backup.preferences.visibleRowMetadata)
 
             assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
             assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
@@ -844,6 +852,7 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
             assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
             assertEquals("keep_me_", target.settingsDataStore.currentDefaultPrefix())
+            assertEquals(setOf(RowMetadataField.DOMAIN), target.settingsDataStore.visibleRowMetadata.first())
         }
 
     @Test
@@ -869,7 +878,8 @@ class SettingsBackupRepositoryImplTest {
                 "widget_show_addresses": false,
                 "watch_check_interval": "OFF",
                 "language_code": null,
-                "default_mask_prefix": "$rawPrefix"
+                "default_mask_prefix": "$rawPrefix",
+                "row_metadata_fields": "DOMAIN,STATE,TIME,NOTE"
               },
               "pinned_masks": {
                 "owner_hash": "$accountHash",
@@ -894,5 +904,25 @@ class SettingsBackupRepositoryImplTest {
 
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
         assertEquals(expected, target.settingsDataStore.currentDefaultPrefix())
+    }
+
+    @Test
+    fun `round trip backup preserves explicit empty address-only row metadata selection`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-address-only-token"
+        val source = createHarness(dispatcher, token = token)
+        source.settingsDataStore.setVisibleRowMetadata(emptySet())
+
+        val encrypted = source.repo.createEncryptedBackup("address-only-pass".toCharArray()).getOrThrow()
+
+        val target = createHarness(dispatcher, token = token)
+        assertEquals(RowMetadataField.DEFAULT, target.settingsDataStore.visibleRowMetadata.first())
+
+        val backup = (target.repo.decryptBackup(encrypted, "address-only-pass".toCharArray())
+            as BackupDecryptResult.Success).backup
+        assertEquals(emptySet<RowMetadataField>(), backup.preferences.visibleRowMetadata)
+
+        assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
+        assertEquals(emptySet<RowMetadataField>(), target.settingsDataStore.visibleRowMetadata.first())
     }
 }

@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Oscuro</string>
     <string name="settings_confirm_disable">Confirmar antes de desactivar</string>
     <string name="settings_confirm_disable_description">Preguntar antes de desactivar una máscara desde sus detalles</string>
+    <string name="settings_row_metadata">Detalles de fila</string>
+    <string name="settings_row_metadata_all">Todos los detalles</string>
+    <string name="settings_row_metadata_address_only">Solo dirección</string>
+    <string name="settings_row_metadata_domain">Dominio</string>
+    <string name="settings_row_metadata_state">Estado</string>
+    <string name="settings_row_metadata_time">Hora</string>
+    <string name="settings_row_metadata_note">Nota</string>
+    <string name="settings_row_metadata_hint">Desmarca todo para filas con solo la dirección.</string>
+    <string name="settings_row_metadata_preview_time">hace 2 h</string>
+    <string name="settings_row_metadata_preview_note">Compras</string>
 </resources>

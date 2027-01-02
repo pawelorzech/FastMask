@@ -144,6 +144,7 @@ internal fun ListContentSwitcher(
                     uiState.rowTapAction,
                     uiState.swipeStartToEnd,
                     uiState.swipeEndToStart,
+                    uiState.visibleRowMetadata,
                     uiState.appliedSearchQuery,
                 ) {
                     MaskListState(
@@ -156,6 +157,7 @@ internal fun ListContentSwitcher(
                         rowTapAction = uiState.rowTapAction,
                         swipeStartToEnd = uiState.swipeStartToEnd,
                         swipeEndToStart = uiState.swipeEndToStart,
+                        visibleRowMetadata = uiState.visibleRowMetadata,
                         appliedSearchQuery = uiState.appliedSearchQuery,
                         isSearching = uiState.appliedSearchQuery.isNotBlank(),
                     )
