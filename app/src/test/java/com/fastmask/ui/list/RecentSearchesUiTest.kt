@@ -14,14 +14,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.ComposeUiTestConfig
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
@@ -44,6 +50,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,6 +58,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 import kotlin.coroutines.CoroutineContext
 
 @OptIn(ExperimentalCoroutinesApi::class, ExperimentalTestApi::class)
@@ -201,6 +209,207 @@ class RecentSearchesUiTest {
         composeRule.waitForIdle()
         assertTrue(cleared)
         composeRule.onNodeWithTag(RECENT_SEARCHES_SHELF_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun exitingShelfControlsAreInertAndAbsentFromSemanticsAfterTypingNewQuery() {
+        val masks = listOf(
+            mask("m1", forDomain = "amazon.com", description = "Amazon"),
+            mask("m2", forDomain = "github.com", description = "GitHub"),
+        )
+        val queryFlow = MutableStateFlow("")
+        val replayed = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        var cleared = false
+        var latestHistory = listOf("amazon.com", "github", "newsletter")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                var recentSearches by remember { mutableStateOf(latestHistory) }
+                val state = remember(recentSearches) {
+                    MaskedEmailListUiState(
+                        emails = masks,
+                        recentSearches = recentSearches,
+                    )
+                }
+                MaskedEmailListContent(
+                    uiState = state,
+                    searchQueryFlow = queryFlow,
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { queryFlow.value = it },
+                        onSelectRecentSearch = { q ->
+                            replayed += q
+                            queryFlow.value = q
+                        },
+                        onRemoveRecentSearch = { q ->
+                            removed += q
+                            recentSearches = recentSearches.filterNot { it == q }
+                            latestHistory = recentSearches
+                        },
+                        onClearRecentSearches = {
+                            cleared = true
+                            recentSearches = emptyList()
+                            latestHistory = recentSearches
+                        },
+                    ),
+                )
+            }
+        }
+
+        val searchField = composeRule.onNodeWithContentDescription(string(R.string.email_list_search_placeholder))
+        val clearLabel = string(R.string.email_list_recent_searches_clear)
+        val removeGithubLabel = string(R.string.email_list_remove_recent_search, "github")
+
+        // Focus search field with blank query -> shelf becomes visible.
+        searchField.performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(RECENT_SEARCHES_SHELF_TAG).assertIsDisplayed()
+
+        // Record the live coordinates of select, remove, and Clear before the shelf begins exiting.
+        val selectCenter = composeRule.onNodeWithText("amazon.com").fetchSemanticsNode().boundsInRoot.center
+        val removeCenter = composeRule.onNodeWithContentDescription(removeGithubLabel)
+            .fetchSemanticsNode().boundsInRoot.center
+        val clearCenter = composeRule.onNodeWithText(clearLabel).fetchSemanticsNode().boundsInRoot.center
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+
+            // Type a new query so the shelf begins its AnimatedVisibility exit while paused mid-flight.
+            searchField.performTextInput("bank")
+            ShadowLooper.idleMainLooper()
+            composeRule.mainClock.advanceTimeByFrame()
+            mainDispatcherRule.dispatcher.scheduler.runCurrent()
+            ShadowLooper.idleMainLooper()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            assertEquals("bank", queryFlow.value)
+
+            // Confirm the shelf is still composed mid-exit (animation paused) while its controls
+            // have no click actions and are absent from merged interaction/accessibility semantics.
+            composeRule.onNodeWithText("amazon.com", useUnmergedTree = true)
+                .assertExists()
+                .assert(hasClickAction().not())
+            composeRule.onNodeWithText(clearLabel, useUnmergedTree = true)
+                .assertExists()
+                .assert(hasClickAction().not())
+
+            composeRule.onNodeWithTag(RECENT_SEARCHES_SHELF_TAG).assertDoesNotExist()
+            composeRule.onNodeWithText(clearLabel).assertDoesNotExist()
+            composeRule.onNodeWithText("amazon.com").assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(removeGithubLabel).assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(removeGithubLabel, useUnmergedTree = true).assertDoesNotExist()
+
+            // Attempt stale select, remove, and Clear via direct touch at the outgoing controls' coordinates.
+            composeRule.onRoot().performTouchInput {
+                click(selectCenter)
+                click(removeCenter)
+                click(clearCenter)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("amazon.com", useUnmergedTree = true).assertDoesNotExist()
+            assertTrue("Stale chip select must not fire while exiting", replayed.isEmpty())
+            assertTrue("Stale chip remove must not fire while exiting", removed.isEmpty())
+            assertFalse("Stale Clear must not fire while exiting", cleared)
+            assertEquals("bank", queryFlow.value)
+            assertEquals(listOf("amazon.com", "github", "newsletter"), latestHistory)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun exitingShelfControlsAreInertAndAbsentFromSemanticsAfterLosingFocus() {
+        val masks = listOf(
+            mask("m1", forDomain = "amazon.com", description = "Amazon"),
+            mask("m2", forDomain = "github.com", description = "GitHub"),
+        )
+        val queryFlow = MutableStateFlow("")
+        val replayed = mutableListOf<String>()
+        val removed = mutableListOf<String>()
+        var cleared = false
+        var focusManager: androidx.compose.ui.focus.FocusManager? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                val state = remember {
+                    MaskedEmailListUiState(
+                        emails = masks,
+                        recentSearches = listOf("amazon.com", "github"),
+                    )
+                }
+                MaskedEmailListContent(
+                    uiState = state,
+                    searchQueryFlow = queryFlow,
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { queryFlow.value = it },
+                        onSelectRecentSearch = { q ->
+                            replayed += q
+                            queryFlow.value = q
+                        },
+                        onRemoveRecentSearch = { removed += it },
+                        onClearRecentSearches = { cleared = true },
+                    ),
+                )
+            }
+        }
+
+        val searchField = composeRule.onNodeWithContentDescription(string(R.string.email_list_search_placeholder))
+        val clearLabel = string(R.string.email_list_recent_searches_clear)
+        val removeGithubLabel = string(R.string.email_list_remove_recent_search, "github")
+
+        searchField.performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(RECENT_SEARCHES_SHELF_TAG).assertIsDisplayed()
+
+        val selectCenter = composeRule.onNodeWithText("amazon.com").fetchSemanticsNode().boundsInRoot.center
+        val removeCenter = composeRule.onNodeWithContentDescription(removeGithubLabel)
+            .fetchSemanticsNode().boundsInRoot.center
+        val clearCenter = composeRule.onNodeWithText(clearLabel).fetchSemanticsNode().boundsInRoot.center
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+
+            composeRule.runOnUiThread { focusManager?.clearFocus() }
+            mainDispatcherRule.dispatcher.scheduler.runCurrent()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithText("amazon.com", useUnmergedTree = true)
+                .assertExists()
+                .assert(hasClickAction().not())
+            composeRule.onNodeWithText(clearLabel, useUnmergedTree = true)
+                .assertExists()
+                .assert(hasClickAction().not())
+
+            composeRule.onNodeWithTag(RECENT_SEARCHES_SHELF_TAG).assertDoesNotExist()
+            composeRule.onNodeWithText(clearLabel).assertDoesNotExist()
+            composeRule.onNodeWithText("amazon.com").assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(removeGithubLabel).assertDoesNotExist()
+            composeRule.onNodeWithContentDescription(removeGithubLabel, useUnmergedTree = true).assertDoesNotExist()
+
+            composeRule.onRoot().performTouchInput {
+                click(selectCenter)
+                click(removeCenter)
+                click(clearCenter)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("amazon.com", useUnmergedTree = true).assertDoesNotExist()
+            assertTrue("Stale chip select must not fire after losing focus", replayed.isEmpty())
+            assertTrue("Stale chip remove must not fire after losing focus", removed.isEmpty())
+            assertFalse("Stale Clear must not fire after losing focus", cleared)
+            assertEquals("", queryFlow.value)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test

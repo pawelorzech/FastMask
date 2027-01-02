@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -254,6 +256,19 @@ private fun RecentSearchesShelf(
 ) {
     val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
     val visible = searchFocused && searchQuery.isBlank() && recentSearches.isNotEmpty()
+    val latestSearchFocused by rememberUpdatedState(searchFocused)
+    val latestSearchQuery by rememberUpdatedState(searchQuery)
+    val latestSearchQueryFlow by rememberUpdatedState(searchQueryFlow)
+    val latestRecentSearches by rememberUpdatedState(recentSearches)
+    val latestOnSelectQuery by rememberUpdatedState(onSelectQuery)
+    val latestOnRemoveQuery by rememberUpdatedState(onRemoveQuery)
+    val latestOnClearAll by rememberUpdatedState(onClearAll)
+    val isShelfInteractive = {
+        latestSearchFocused &&
+            latestSearchQuery.isBlank() &&
+            latestSearchQueryFlow.value.isBlank() &&
+            latestRecentSearches.isNotEmpty()
+    }
     val reducedMotion = LocalReducedMotion.current
     val motion = MaterialTheme.motionScheme
     val expandSpatial = motion.defaultSpatialSpec<IntSize>()
@@ -279,7 +294,13 @@ private fun RecentSearchesShelf(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .testTag(RECENT_SEARCHES_SHELF_TAG),
+                .then(
+                    if (visible) {
+                        Modifier.testTag(RECENT_SEARCHES_SHELF_TAG)
+                    } else {
+                        Modifier.clearAndSetSemantics { }
+                    },
+                ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
@@ -300,12 +321,26 @@ private fun RecentSearchesShelf(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier
                         .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onClearAll)
+                        .then(
+                            if (visible) {
+                                Modifier.clickable(
+                                    role = Role.Button,
+                                    onClick = {
+                                        if (isShelfInteractive()) {
+                                            latestOnClearAll()
+                                        }
+                                    },
+                                )
+                            } else {
+                                Modifier
+                            },
+                        )
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
             LazyRow(
                 state = rowState,
+                userScrollEnabled = visible,
                 contentPadding = PaddingValues(horizontal = ListGutter),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
@@ -334,8 +369,17 @@ private fun RecentSearchesShelf(
                 ) { query ->
                     RecentSearchChip(
                         query = query,
-                        onSelect = { onSelectQuery(query) },
-                        onRemove = { onRemoveQuery(query) },
+                        interactive = visible,
+                        onSelect = {
+                            if (isShelfInteractive() && query in latestRecentSearches) {
+                                latestOnSelectQuery(query)
+                            }
+                        },
+                        onRemove = {
+                            if (isShelfInteractive() && query in latestRecentSearches) {
+                                latestOnRemoveQuery(query)
+                            }
+                        },
                     )
                 }
             }
@@ -346,6 +390,7 @@ private fun RecentSearchesShelf(
 @Composable
 private fun RecentSearchChip(
     query: String,
+    interactive: Boolean,
     onSelect: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -364,7 +409,13 @@ private fun RecentSearchChip(
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onSelect)
+                    .then(
+                        if (interactive) {
+                            Modifier.clickable(role = Role.Button, onClick = onSelect)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .padding(start = 10.dp, top = 7.dp, bottom = 7.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -387,17 +438,23 @@ private fun RecentSearchChip(
             Box(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = removeDescription,
-                        onClick = onRemove,
+                    .then(
+                        if (interactive) {
+                            Modifier.clickable(
+                                role = Role.Button,
+                                onClickLabel = removeDescription,
+                                onClick = onRemove,
+                            )
+                        } else {
+                            Modifier
+                        },
                     )
                     .padding(start = 4.dp, top = 7.dp, bottom = 7.dp, end = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
-                    contentDescription = removeDescription,
+                    contentDescription = if (interactive) removeDescription else null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                     modifier = Modifier.size(14.dp),
                 )
